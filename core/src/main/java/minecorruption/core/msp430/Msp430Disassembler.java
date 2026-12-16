@@ -75,7 +75,8 @@ public final class Msp430Disassembler implements Disassembler {
                 if (reg == Msp430Cpu.CG) return konst(-1);
                 if (reg == Msp430Cpu.PC) {
                     int imm = c.word();
-                    return new Operand("#0x" + Integer.toHexString(bw ? imm & 0xFF : imm), null);
+                    // A byte instruction only uses the low byte, but show whatever the word really holds
+                    return new Operand("#0x" + Integer.toHexString(imm), null);
                 }
                 return new Operand("@" + reg(reg) + "+", null);
         }

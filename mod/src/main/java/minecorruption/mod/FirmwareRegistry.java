@@ -18,7 +18,8 @@ import net.minecraft.server.packs.resources.Resource;
 
 /**
  * Firmware from datapacks: {@code data/<namespace>/minecorruption/firmware/<arch>/<name>.s} (assembly)
- * or {@code .hex} (Intel HEX) becomes firmware {@code <namespace>:<name>}.
+ * or {@code .hex} (Intel HEX) becomes firmware {@code <namespace>:<name>}. A {@code .hex} file may have a
+ * {@code .sym} file beside it (the output of {@code nm}) to give the debugger names.
  */
 public final class FirmwareRegistry extends SimpleReloadListener<Map<Identifier, FirmwareRegistry.Entry>> {
     public record Entry(Architecture arch, Firmware firmware, int hash) {}
@@ -37,8 +38,9 @@ public final class FirmwareRegistry extends SimpleReloadListener<Map<Identifier,
     @Override protected Map<Identifier, Entry> prepare(PreparableReloadListener.SharedState state) {
         Map<Identifier, Entry> found = new TreeMap<>();
         Map<Identifier, Resource> files = state.resourceManager().listResources(ROOT,
-                id -> id.getPath().endsWith(".s") || id.getPath().endsWith(".hex"));
+                id -> id.getPath().endsWith(".s") || id.getPath().endsWith(".hex") || id.getPath().endsWith(".sym"));
         for (Map.Entry<Identifier, Resource> file : files.entrySet()) {
+            if (file.getKey().getPath().endsWith(".sym")) continue;
             // path is minecorruption/firmware/<arch>/<name>.<ext>
             String[] parts = file.getKey().getPath().substring(ROOT.length() + 1).split("/");
             if (parts.length != 2) {
@@ -50,7 +52,18 @@ public final class FirmwareRegistry extends SimpleReloadListener<Map<Identifier,
                 byte[] bytes = in.readAllBytes();
                 String text = new String(bytes, StandardCharsets.UTF_8);
                 Architecture arch = Architectures.get(parts[0]);
-                Firmware firmware = parts[1].endsWith(".hex") ? IntelHex.parse(text) : arch.assemble(text);
+                Firmware firmware;
+                if (parts[1].endsWith(".hex")) {
+                    firmware = IntelHex.parse(text);
+                    Resource symbols = files.get(file.getKey().withPath(path -> path.substring(0, path.length() - 4) + ".sym"));
+                    if (symbols != null) {
+                        try (InputStream sym = symbols.open()) {
+                            firmware = firmware.withSymbols(Firmware.parseSymbols(new String(sym.readAllBytes(), StandardCharsets.UTF_8)));
+                        }
+                    }
+                } else {
+                    firmware = arch.assemble(text);
+                }
                 Identifier id = Identifier.fromNamespaceAndPath(file.getKey().getNamespace(), name);
                 found.put(id, new Entry(arch, firmware, Arrays.hashCode(bytes)));
             } catch (IOException | RuntimeException e) {

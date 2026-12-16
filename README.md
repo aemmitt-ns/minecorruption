@@ -46,7 +46,20 @@ Type `help` at the prompt.
 | `switches` | reading code that reads redstone: set three levers, no typing          |
 | `checksum` | arithmetic on input: any four characters with the right total          |
 | `dice`     | challenge and response with random numbers and hex                     |
+| `quiz`     | a times-table lock, written in C: what compiled code looks like          |
 | `vault`    | a lock done properly: security module plus memory protection; the password is hidden in the world |
+
+### Writing firmware in C
+
+`firmware-c/` holds everything C firmware needs: `mc.h` (the device registers and small
+helpers), `crt0.S` (startup) and `mc.ld` (memory layout: data from `0x2000`, stack below
+`0x4400`, code from `0x4400`). Put a `.c` file there and run
+
+    tools/build-c-firmware.sh
+
+It needs TI's msp430-gcc; set `MSP430_GCC` to its folder if it isn't in
+`~/Downloads/msp430-gcc-9.3.1.11_macos`. Each program becomes a `.hex` and a `.sym` next to
+the assembly levels, and both are committed, so building the mod does not need the compiler.
 
 ## The machine (MSP430)
 

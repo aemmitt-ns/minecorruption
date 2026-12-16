@@ -135,6 +135,13 @@ public class TerminalClientTest implements FabricClientGameTest {
         ctx.waitTicks(5);
         ctx.takeScreenshot("7-three-computers");
 
+        // firmware compiled from C arrives as Intel HEX with a symbol file beside it
+        server.runCommand("minecorruption flash 3 200 3 minecorruption:quiz");
+        ctx.waitTicks(10);
+        Machine.State quiz = server.computeOnServer(s -> computer(s, dusty).machine().state());
+        boolean named = server.computeOnServer(s -> computer(s, dusty).machine().firmware().symbols().containsKey("main"));
+        check(quiz == Machine.State.WAITING_INPUT && named, "compiled quiz level: state=" + quiz + " symbols loaded=" + named);
+
         // leave the world and come back: the machine and its output are restored from disk
         world.close();
         world = world.getWorldSave().open();

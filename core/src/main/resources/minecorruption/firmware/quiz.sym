@@ -1,0 +1,15 @@
+00004400 T _start
+0000440c t mc_puts
+0000441a t put_number
+00004474 T main
+0000452e T __mspabi_mpyi
+00004570 T udivmodhi4
+000045ac T __mspabi_divu
+000045b4 T __mspabi_remu
+000045bc T __mspabi_func_epilog_7
+000045be T __mspabi_func_epilog_6
+000045c0 T __mspabi_func_epilog_5
+000045c2 T __mspabi_func_epilog_4
+000045c4 T __mspabi_func_epilog_3
+000045c6 T __mspabi_func_epilog_2
+000045c8 T __mspabi_func_epilog_1

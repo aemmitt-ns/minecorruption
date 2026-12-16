@@ -45,6 +45,75 @@ class DeviceAndLevelTest {
         return m.redstone().output(RedstonePort.BACK);
     }
 
+    static String resource(String file) {
+        try (InputStream s = DeviceAndLevelTest.class.getResourceAsStream("/minecorruption/firmware/" + file)) {
+            return new String(s.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    /** A level compiled from C by msp430-elf-gcc (tools/build-c-firmware.sh). */
+    static Machine compiled(String name) {
+        Firmware fw = IntelHex.parse(resource(name + ".hex")).withSymbols(Firmware.parseSymbols(resource(name + ".sym")));
+        return new Machine(ARCH, fw);
+    }
+
+    // ---- compiled C ---------------------------------------------------------
+
+    /** Real compiler output: multiplication, division, the C calling convention, stack frames. */
+    @Test void quizCompiledFromCRunsCorrectly() {
+        for (long seed = 1; seed <= 20; seed++) {
+            Machine m = compiled("quiz");
+            m.rng().setSeed(seed);
+            StringBuilder text = listen(m);
+            assertEquals(Machine.Stop.WAITING_INPUT, m.run(BIG), () -> m.faultMessage());
+            java.util.regex.Matcher q = java.util.regex.Pattern.compile("What is (\\d+) x (\\d+)\\?\n").matcher(text);
+            assertTrue(q.matches(), text.toString());
+            int a = Integer.parseInt(q.group(1)), b = Integer.parseInt(q.group(2));
+            assertTrue(a >= 2 && a <= 12 && b >= 2 && b <= 12, text.toString());
+
+            type(m, String.valueOf(a * b + 1));
+            assertEquals(0, door(m));
+            assertTrue(text.toString().contains("Not quite."));
+            String second = text.substring(text.lastIndexOf("What is"));
+            q = java.util.regex.Pattern.compile("What is (\\d+) x (\\d+)\\?\n").matcher(second);
+            assertTrue(q.matches(), second);
+            type(m, String.valueOf(Integer.parseInt(q.group(1)) * Integer.parseInt(q.group(2))));
+            assertEquals(15, door(m), text.toString());
+            assertEquals(Machine.State.HALTED, m.state());
+        }
+    }
+
+    @Test void compiledFirmwareBringsItsSymbols() {
+        Machine m = compiled("quiz");
+        assertEquals(0x4400, m.firmware().symbols().get("_start"));
+        assertTrue(m.firmware().symbols().containsKey("main"));
+        assertTrue(new Debugger(m.mirror()).exec("dis main 1").contains("main:"));
+    }
+
+    /**
+     * Every instruction the compiler emitted must survive disassembly and reassembly
+     * byte for byte: a check of both tools against encodings neither of them produced.
+     */
+    @Test void compiledCodeRoundTripsThroughDisassemblerAndAssembler() {
+        Machine m = compiled("quiz");
+        int end = m.firmware().symbols().get("__mspabi_func_epilog_1") + 2;   // last instruction: the ret after it
+        StringBuilder source = new StringBuilder(".org 0x4400\n");
+        int a = 0x4400;
+        while (a < end) {
+            Disassembler.Insn insn = ARCH.disassembler().decode(m.bus(), a);
+            source.append(insn.text()).append('\n');
+            a += insn.length();
+        }
+        byte[] again = ARCH.assemble(source.toString()).segments().get(0).data();
+        for (int i = 0; i < again.length; i++) {
+            int at = 0x4400 + i;
+            assertEquals((byte) m.bus().read8(at), again[i], () -> String.format("first difference at %04x", at));
+        }
+        assertEquals(end - 0x4400, again.length);
+    }
+
     // ---- devices ------------------------------------------------------------
 
     @Test void randomWordsAreRepeatableOnlyWithASeed() {
