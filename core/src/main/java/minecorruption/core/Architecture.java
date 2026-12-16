@@ -17,6 +17,11 @@ public interface Architecture {
 
     Disassembler disassembler();
 
+    /** A short guide to reading this processor's assembly, shown by the debugger's "help asm". */
+    default String assemblyGuide() {
+        return "";
+    }
+
     /** Assembles source text into firmware. Optional. */
     default Firmware assemble(String source) {
         throw new UnsupportedOperationException(id() + " has no assembler");

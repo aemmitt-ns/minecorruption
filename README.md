@@ -34,7 +34,8 @@ Type `help` at the prompt.
   and the redstone ports, with whatever changed on the last step highlighted. F5 runs, F7
   steps, F8 steps over a call, F9 runs to the end of the routine, Enter alone repeats the
   last command, and clicking a line of code toggles a breakpoint. On a small window it is a
-  plain terminal with the same commands (`help` lists them).
+  plain terminal with the same commands (`help` lists them). `help asm` is a short guide to
+  reading MSP430 assembly; F6 hides the panes to give long output like that the whole window.
 - Up and Down recall earlier lines, and the history survives closing the terminal (until you
   quit the game). Answers you try in the debugger with `in` or `inhex` are added to the real
   terminal's history, so once an input works on the copy it is Up, Enter at the real lock.

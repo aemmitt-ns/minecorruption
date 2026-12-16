@@ -295,6 +295,10 @@ class MachineTest {
         assertTrue(out.contains("[redstone back = 15]"), out);
         assertTrue(out.contains("cpu off"), out);
         assertTrue(d.exec("bogus").contains("unknown command"));
+        String guide = d.exec("help asm");
+        assertTrue(guide.contains("@r15") && guide.contains("stack pointer"), guide);
+        assertTrue(guide.lines().allMatch(l -> l.length() <= 78), "guide lines must fit a narrow terminal");
+        assertTrue(d.exec("help").contains("help asm"));
 
         d.exec("reset");
         d.exec("u check");

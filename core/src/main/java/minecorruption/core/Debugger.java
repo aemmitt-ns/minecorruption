@@ -33,6 +33,7 @@ public final class Debugger {
             io                   show the redstone ports
             rsin <face> <0-f>    pretend a redstone signal arrives at a face
             reset                power-cycle the machine
+            help asm             a short guide to reading the assembly
             numbers are hex; program names and registers work as addresses
             """;
 
@@ -110,7 +111,14 @@ public final class Debugger {
                     io();
                 }
                 case "reset" -> { m.reset(); status(); }
-                case "help", "?" -> out.append(HELP);
+                case "help", "?" -> {
+                    if (t.length > 1 && t[1].equalsIgnoreCase("asm")) {
+                        String guide = m.architecture().assemblyGuide();
+                        out.append(guide.isEmpty() ? "no guide for " + m.architecture().id() + "\n" : guide);
+                    } else {
+                        out.append(HELP);
+                    }
+                }
                 default -> line("unknown command; try help");
             }
         } catch (RuntimeException e) {

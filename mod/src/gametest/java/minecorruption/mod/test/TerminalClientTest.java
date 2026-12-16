@@ -107,8 +107,14 @@ public class TerminalClientTest implements FabricClientGameTest {
         type(ctx, "t " + Integer.toHexString(clicked));
         type(ctx, "t check");
         type(ctx, "c");                            // "abc" is wrong: back to the prompt
-        type(ctx, "help");
-        ctx.takeScreenshot("5b-debugger-help");
+        type(ctx, "help asm");
+        input.pressKey(InputConstants.KEY_F6);     // hide the panes to read it
+        ctx.waitTicks(5);
+        check(!ctx.computeOnClient(c -> ((TerminalScreen) c.gui.screen()).showsPanes()), "F6 should hide the panes");
+        ctx.takeScreenshot("5b-debugger-help-asm");
+        input.pressKey(InputConstants.KEY_F6);
+        ctx.waitTicks(5);
+        check(ctx.computeOnClient(c -> ((TerminalScreen) c.gui.screen()).showsPanes()), "F6 again should bring the panes back");
         input.resizeWindow(854, 480);
         ctx.waitTicks(5);
         type(ctx, "dis main 4");

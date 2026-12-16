@@ -46,6 +46,7 @@ public final class TerminalScreen extends Screen {
     private DebugView view, previous;        // debugger sessions only: what the panes show, and what they showed before
     private final List<Integer> codeAddresses = new ArrayList<>();   // address on each visible code row, -1 for a name
     private String lastCommand = "";
+    private boolean panesHidden;             // F6: give the whole window to the console, for reading long output
 
     public TerminalScreen(BlockPos pos, boolean debugger, String title, String text) {
         super(Component.literal(title));
@@ -164,7 +165,8 @@ public final class TerminalScreen extends Screen {
             int statusX = x0 + PAD + font.width(title) + 12;
             g.text(font, view.status(), statusX, y0 + 2, view.status().startsWith("fault") ? ALERT : TEXT, false);
         }
-        String hint = scroll > 0 ? "[scrolled: PgDn]" : panes ? "[F5 run  F7 step  F8 over  F9 out  Enter repeats]" : "[Esc to close]";
+        String hint = scroll > 0 ? "[scrolled: PgDn]" : panes ? "[F5 run  F6 panes  F7 step  F8 over  F9 out  Enter repeats]"
+                : debugger && panesHidden ? "[F6 shows the panes]" : "[Esc to close]";
         g.text(font, hint, x1 - PAD - font.width(hint), y0 + 2, DIM, false);
 
         int gx = x0 + PAD, gy = y0 + TITLE_H + PAD;       // top-left of the character grid
@@ -194,7 +196,7 @@ public final class TerminalScreen extends Screen {
 
     /** Panes need room; on a small window the debugger is a plain terminal, which still does everything. */
     private boolean panes() {
-        return debugger && view != null && cols() >= MIN_PANE_COLS && rows() >= MIN_PANE_ROWS;
+        return debugger && view != null && !panesHidden && cols() >= MIN_PANE_COLS && rows() >= MIN_PANE_ROWS;
     }
 
     private int codeRows() { return Math.max(8, Math.min(20, rows() * 45 / 100)); }
@@ -339,6 +341,7 @@ public final class TerminalScreen extends Screen {
             case InputConstants.KEY_UP -> recall(historyIndex - 1);
             case InputConstants.KEY_DOWN -> recall(historyIndex + 1);
             case InputConstants.KEY_F5 -> command("c");
+            case InputConstants.KEY_F6 -> { if (debugger) panesHidden = !panesHidden; }
             case InputConstants.KEY_F7 -> command("s");
             case InputConstants.KEY_F8 -> command("n");
             case InputConstants.KEY_F9 -> command("f");
