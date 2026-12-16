@@ -338,6 +338,15 @@ class DeviceAndLevelTest {
         assertEquals(Machine.State.FAULTED, m.state());
     }
 
+    @Test void debuggerWritesIgnoreProtection() {
+        Debugger d = new Debugger(level("vault").mirror());
+        d.exec("c");                                              // protection is now on and locked
+        assertTrue(d.machine().mpu().enabled());
+        assertTrue(d.exec("write start 0343").contains("wrote 2 bytes"));    // over read-only code
+        assertEquals(0x03, d.machine().bus().read8(0x4400));
+        assertEquals(Machine.State.WAITING_INPUT, d.machine().state());
+    }
+
     @Test void protectionSurvivesASnapshot() {
         Machine a = level("vault");
         a.run(BIG);

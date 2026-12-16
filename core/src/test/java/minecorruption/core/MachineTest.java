@@ -320,6 +320,18 @@ class MachineTest {
         assertTrue(out.contains("[redstone back = 15]"), out);
         assertTrue(out.contains("cpu off"), out);
         assertTrue(d.exec("bogus").contains("unknown command"));
+        // write: hex bytes or quoted text, anywhere, including a device register
+        assertTrue(d.exec("write 2000 41 42 43").contains("wrote 3 bytes at 2000"));
+        assertTrue(d.exec("read 2000 3").contains("ABC"));
+        assertTrue(d.exec("write 2010 \"hi\\x21 there\"").contains("hi! there"));
+        assertEquals('!', d.machine().bus().read8(0x2012));
+        d.exec("write secret 6869");
+        assertEquals('h', d.machine().bus().read8(d.machine().firmware().symbols().get("secret")));
+        d.exec("write 2c 0a");                                    // the top face's output register
+        assertEquals(10, d.machine().redstone().output(RedstonePort.TOP));
+        assertTrue(d.exec("write 2000").contains("missing argument"));
+        assertTrue(d.exec("write 2000 4").contains("bad number"));
+
         String guide = d.exec("help asm");
         assertTrue(guide.contains("@r15") && guide.contains("stack pointer"), guide);
         assertTrue(guide.lines().allMatch(l -> l.length() <= 78), "guide lines must fit a narrow terminal");

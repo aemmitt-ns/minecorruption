@@ -59,6 +59,17 @@ public final class Bus {
         ram[addr] = (byte) value;
     }
 
+    /** A write from outside the program (the debugger): reaches devices as usual, but ignores memory protection. */
+    public void poke(int addr, int value) {
+        Guard saved = guard;
+        guard = null;
+        try {
+            write8(addr, value);
+        } finally {
+            guard = saved;
+        }
+    }
+
     public void setGuard(Guard guard) {
         this.guard = guard;
     }

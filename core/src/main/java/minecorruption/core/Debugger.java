@@ -26,6 +26,7 @@ public final class Debugger {
             let <reg> = <value>  set a register
             let <addr> = <byte>  set a byte of memory
             read <addr> [n]      hex dump n bytes (default 40)
+            write <addr> <bytes> store hex bytes (41 42 43) or "text" at an address
             mem [addr]           point the memory pane at an address (none: follow sp)
             code [addr]          point the code pane at an address (none: follow pc)
             dis [addr] [n]       disassemble n instructions (default 10, from pc)
@@ -104,6 +105,16 @@ public final class Debugger {
                 case "regs" -> regs();
                 case "let" -> let(trimmed.substring(3).replace("=", " ").trim().split("\\s+"));
                 case "read" -> dump(value(t[1]), t.length > 2 ? value(t[2]) : 0x40);
+                case "write" -> {
+                    int a = value(t[1]);
+                    String rest = trimmed.substring(trimmed.indexOf(t[1], 5) + t[1].length()).trim();
+                    byte[] data = rest.length() >= 2 && rest.startsWith("\"") && rest.endsWith("\"")
+                            ? InputText.parse(rest.substring(1, rest.length() - 1)) : hex(rest);
+                    if (data.length == 0) throw new ArrayIndexOutOfBoundsException();
+                    for (int i = 0; i < data.length; i++) m.bus().poke(a + i, data[i]);
+                    line("wrote " + data.length + " byte" + (data.length == 1 ? "" : "s") + " at " + addr(a));
+                    dump(a, Math.min(data.length, 0x40));
+                }
                 case "dis", "d" -> {
                     int a = t.length > 1 ? value(t[1]) : m.cpu().pc();
                     for (int i = 0, n = t.length > 2 ? value(t[2]) : 10; i < n; i++) a += insn(a);
@@ -338,7 +349,7 @@ public final class Debugger {
     private void let(String[] t) {
         int reg = m.cpu().registerNames().indexOf(t[0].toLowerCase(Locale.ROOT));
         if (reg >= 0) m.cpu().setRegister(reg, value(t[1]));
-        else m.bus().write8(value(t[0]), value(t[1]));
+        else m.bus().poke(value(t[0]), value(t[1]));
     }
 
     private void dump(int a, int n) {
