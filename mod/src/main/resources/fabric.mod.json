@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "minecorruption",
+  "version": "${version}",
+  "name": "Minecorruption",
+  "description": "Computer blocks running real firmware on an emulated CPU, wired to redstone. Break in with a debugger.",
+  "license": "All-Rights-Reserved",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["minecorruption.mod.Minecorruption"],
+    "client": ["minecorruption.mod.client.MinecorruptionClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.4",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

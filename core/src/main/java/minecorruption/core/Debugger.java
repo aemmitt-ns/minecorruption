@@ -1,0 +1,211 @@
+package minecorruption.core;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
+
+/**
+ * Text command interpreter over a {@link Machine}: a line in, text out. Any front end
+ * (the terminal CLI now, the in-game screen later) only has to move strings around.
+ * <p>
+ * It attaches its own {@link Host}, so give it a {@link Machine#mirror()} rather than a live machine.
+ * Numbers are hexadecimal, as in Microcorruption; symbol names from the firmware work anywhere an address does.
+ */
+public final class Debugger {
+    private static final String HELP = """
+            c                 continue
+            s [n]             step n instructions (default 1)
+            b <addr>          set breakpoint          u <addr>   remove it
+            bl                list breakpoints
+            regs              show registers
+            let <reg> = <v>   set a register          let <addr> = <byte>   set a memory byte
+            read <addr> [n]   hex dump n bytes (default 40)
+            dis [addr] [n]    disassemble n instructions (default 10, from pc)
+            in <text>         answer an input prompt (\\xNN for raw bytes)   inhex <hex bytes>
+            io                show redstone ports
+            reset             power-cycle the machine
+            """;
+
+    private final Machine m;
+    private final Disassembler disasm;
+    private final TreeMap<Integer, String> labels = new TreeMap<>();
+    private final int addrDigits;
+    private final StringBuilder out = new StringBuilder();
+    private int runBudget = 5_000_000;
+
+    public Debugger(Machine machine) {
+        m = machine;
+        disasm = m.architecture().disassembler();
+        addrDigits = (m.architecture().addressBits() + 3) / 4;
+        for (Map.Entry<String, Integer> e : m.firmware().symbols().entrySet()) labels.put(e.getValue(), e.getKey());
+        m.setHost(new Host() {
+            @Override public void consoleOutput(int ch) {
+                out.append(ch == '\n' || (ch >= 0x20 && ch < 0x7F) ? (char) ch : '.');
+            }
+
+            @Override public void redstoneChanged(int face, int level) {
+                line("[redstone " + RedstonePort.FACES.get(face) + " = " + level + "]");
+            }
+        });
+    }
+
+    public Machine machine() { return m; }
+
+    /** Most instructions one command may execute, so a looping program cannot hang whoever is hosting the session. */
+    public void setRunBudget(int steps) { runBudget = steps; }
+
+    /** Runs one command and returns everything it printed, including program output. */
+    public String exec(String commandLine) {
+        out.setLength(0);
+        String trimmed = commandLine.trim();
+        String[] t = trimmed.split("\\s+");
+        try {
+            switch (t[0].toLowerCase(Locale.ROOT)) {
+                case "" -> {}
+                case "c", "continue" -> resume();
+                case "s", "step" -> {
+                    int n = t.length > 1 ? Integer.parseInt(t[1]) : 1;
+                    for (int i = 0; i < n && m.state() == Machine.State.RUNNING; i++) m.step();
+                    status();
+                }
+                case "b", "break" -> { m.breakpoints().add(value(t[1])); line("breakpoint at " + addr(value(t[1]))); }
+                case "u", "unbreak" -> line(m.breakpoints().remove(value(t[1])) ? "removed" : "no breakpoint there");
+                case "bl" -> {
+                    if (m.breakpoints().isEmpty()) line("no breakpoints");
+                    for (int b : m.breakpoints()) line(addr(b) + where(b));
+                }
+                case "regs", "r" -> regs();
+                case "let" -> let(trimmed.substring(3).replace("=", " ").trim().split("\\s+"));
+                case "read" -> dump(value(t[1]), t.length > 2 ? value(t[2]) : 0x40);
+                case "dis", "d" -> {
+                    int a = t.length > 1 ? value(t[1]) : m.cpu().pc();
+                    for (int i = 0, n = t.length > 2 ? value(t[2]) : 10; i < n; i++) a += insn(a);
+                }
+                case "in" -> input(InputText.parse(trimmed.length() > 2 ? trimmed.substring(3) : ""));
+                case "inhex" -> input(hex(trimmed.substring(5)));
+                case "io" -> io();
+                case "reset" -> { m.reset(); status(); }
+                case "help", "?" -> out.append(HELP);
+                default -> line("unknown command; try help");
+            }
+        } catch (RuntimeException e) {
+            line("error: " + (e instanceof ArrayIndexOutOfBoundsException ? "missing argument"
+                    : e instanceof NumberFormatException ? "bad number" : e.getMessage()));
+        }
+        return out.toString();
+    }
+
+    /** One-line description of why the machine is stopped, then the instruction it is at. */
+    public String describe() {
+        out.setLength(0);
+        status();
+        return out.toString();
+    }
+
+    private void status() {
+        switch (m.state()) {
+            case WAITING_INPUT -> line("waiting for input (up to " + Integer.toHexString(m.console().maxLength())
+                    + " bytes): in <text> or inhex <bytes>");
+            case HALTED -> line("cpu off: program finished");
+            case FAULTED -> line("fault: " + m.faultMessage());
+            default -> { if (m.breakpoints().contains(m.cpu().pc())) line("breakpoint"); }
+        }
+        insn(m.cpu().pc());
+    }
+
+    private void input(byte[] data) {
+        m.provideInput(data);
+        resume();
+    }
+
+    private void resume() {
+        if (m.run(runBudget) == Machine.Stop.BUDGET) line("still running (step limit reached): c to continue");
+        status();
+    }
+
+    private void regs() {
+        Cpu cpu = m.cpu();
+        List<String> names = cpu.registerNames();
+        int digits = (cpu.registerBits() + 3) / 4;
+        for (int i = 0; i < names.size(); i++) {
+            out.append(String.format("%-3s %0" + digits + "x%s", names.get(i), cpu.register(i),
+                    i % 4 == 3 || i == names.size() - 1 ? "\n" : "   "));
+        }
+        if (!cpu.flags().isEmpty()) line("flags " + cpu.flags());
+    }
+
+    private void let(String[] t) {
+        int reg = m.cpu().registerNames().indexOf(t[0].toLowerCase(Locale.ROOT));
+        if (reg >= 0) m.cpu().setRegister(reg, value(t[1]));
+        else m.bus().write8(value(t[0]), value(t[1]));
+    }
+
+    private void dump(int a, int n) {
+        for (int row = 0; row < n; row += 16) {
+            StringBuilder hex = new StringBuilder(), text = new StringBuilder();
+            for (int i = 0; i < 16; i++) {
+                if (row + i < n) {
+                    int b = m.bus().read8(a + row + i);
+                    hex.append(String.format("%02x", b));
+                    text.append(b >= 0x20 && b < 0x7F ? (char) b : '.');
+                } else {
+                    hex.append("  ");
+                }
+                if (i % 2 == 1) hex.append(' ');
+            }
+            line(addr(a + row) + ":  " + hex + " " + text);
+        }
+    }
+
+    /** Prints one disassembled instruction and returns its length. */
+    private int insn(int a) {
+        String label = labels.get(a);
+        if (label != null) line(label + ":");
+        Disassembler.Insn i = disasm.decode(m.bus(), a);
+        StringBuilder raw = new StringBuilder();
+        for (int k = 0; k < i.length(); k++) {
+            raw.append(String.format("%02x", m.bus().read8(a + k)));
+            if (k % 2 == 1) raw.append(' ');
+        }
+        line(String.format("%s%s:  %-15s %s", a == m.cpu().pc() ? "* " : "  ", addr(a), raw, i.text()));
+        return i.length();
+    }
+
+    private void io() {
+        RedstonePort p = m.redstone();
+        for (int f = 0; f < 6; f++) {
+            line(String.format("%-6s in %2d   out %2d", RedstonePort.FACES.get(f), p.input(f), p.output(f)));
+        }
+    }
+
+    private String where(int a) {
+        Map.Entry<Integer, String> e = labels.floorEntry(a);
+        if (e == null) return "";
+        return a == e.getKey() ? " <" + e.getValue() + ">" : " <" + e.getValue() + "+0x" + Integer.toHexString(a - e.getKey()) + ">";
+    }
+
+    private String addr(int a) {
+        return String.format("%0" + addrDigits + "x", a & (m.bus().size() - 1));
+    }
+
+    private int value(String t) {
+        Integer symbol = m.firmware().symbols().get(t);
+        if (symbol != null) return symbol;
+        String s = t.toLowerCase(Locale.ROOT);
+        return Integer.parseInt(s.startsWith("0x") ? s.substring(2) : s, 16);
+    }
+
+    private static byte[] hex(String s) {
+        String h = s.replaceAll("\\s+", "");
+        if (h.length() % 2 != 0) throw new NumberFormatException();
+        byte[] b = new byte[h.length() / 2];
+        for (int i = 0; i < b.length; i++) b[i] = (byte) Integer.parseInt(h.substring(2 * i, 2 * i + 2), 16);
+        return b;
+    }
+
+    private void line(String s) {
+        if (out.length() > 0 && out.charAt(out.length() - 1) != '\n') out.append('\n');
+        out.append(s).append('\n');
+    }
+}

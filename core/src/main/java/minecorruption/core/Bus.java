@@ -1,0 +1,66 @@
+package minecorruption.core;
+
+import java.util.Arrays;
+
+/** Byte-addressed memory with devices mapped over it. Endianness is the CPU's business. */
+public final class Bus {
+    private record Mapping(int base, int end, Device device) {}
+
+    private final byte[] ram;
+    private final int mask;
+    private Mapping[] mappings = new Mapping[0];
+    private int ioLo = Integer.MAX_VALUE, ioHi = -1;
+
+    public Bus(int addressBits) {
+        ram = new byte[1 << addressBits];
+        mask = ram.length - 1;
+    }
+
+    public void map(int base, Device device) {
+        mappings = Arrays.copyOf(mappings, mappings.length + 1);
+        mappings[mappings.length - 1] = new Mapping(base, base + device.size(), device);
+        ioLo = Math.min(ioLo, base);
+        ioHi = Math.max(ioHi, base + device.size() - 1);
+    }
+
+    public int size() {
+        return ram.length;
+    }
+
+    public int read8(int addr) {
+        addr &= mask;
+        if (addr >= ioLo && addr <= ioHi) {
+            for (Mapping m : mappings) {
+                if (addr >= m.base && addr < m.end) return m.device.read(addr - m.base) & 0xFF;
+            }
+        }
+        return ram[addr] & 0xFF;
+    }
+
+    public void write8(int addr, int value) {
+        addr &= mask;
+        if (addr >= ioLo && addr <= ioHi) {
+            for (Mapping m : mappings) {
+                if (addr >= m.base && addr < m.end) {
+                    m.device.write(addr - m.base, value & 0xFF);
+                    return;
+                }
+            }
+        }
+        ram[addr] = (byte) value;
+    }
+
+    /** Backing RAM, for snapshots. Device registers are not in here. */
+    public byte[] ram() {
+        return ram;
+    }
+
+    /** Copies bytes straight into RAM, bypassing devices. Used to load firmware. */
+    public void load(int addr, byte[] data) {
+        for (int i = 0; i < data.length; i++) ram[(addr + i) & mask] = data[i];
+    }
+
+    public void clear() {
+        Arrays.fill(ram, (byte) 0);
+    }
+}

@@ -1,0 +1,44 @@
+package minecorruption.mod;
+
+import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+
+/** Everything the mod adds to the game's registries. */
+public final class ModContent {
+    private static final ResourceKey<Block> COMPUTER_KEY = ResourceKey.create(Registries.BLOCK, Minecorruption.id("computer"));
+    private static final ResourceKey<Item> COMPUTER_ITEM_KEY = ResourceKey.create(Registries.ITEM, Minecorruption.id("computer"));
+    private static final ResourceKey<Item> DEBUGGER_KEY = ResourceKey.create(Registries.ITEM, Minecorruption.id("debugger"));
+
+    public static final Block COMPUTER = Registry.register(BuiltInRegistries.BLOCK, COMPUTER_KEY,
+            new ComputerBlock(BlockBehaviour.Properties.of().strength(3.5f).setId(COMPUTER_KEY)));
+
+    public static final Item COMPUTER_ITEM = Registry.register(BuiltInRegistries.ITEM, COMPUTER_ITEM_KEY,
+            new BlockItem(COMPUTER, new Item.Properties().setId(COMPUTER_ITEM_KEY).useBlockDescriptionPrefix()));
+
+    /** Held while clicking a computer to open a debugger on a private copy of it. */
+    public static final Item DEBUGGER = Registry.register(BuiltInRegistries.ITEM, DEBUGGER_KEY,
+            new Item(new Item.Properties().setId(DEBUGGER_KEY).stacksTo(1)));
+
+    public static final BlockEntityType<ComputerBlockEntity> COMPUTER_ENTITY = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE, Minecorruption.id("computer"),
+            FabricBlockEntityTypeBuilder.create(ComputerBlockEntity::new, COMPUTER).build());
+
+    private ModContent() {}
+
+    static void init() {
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.REDSTONE_BLOCKS).register(output -> {
+            output.accept(COMPUTER_ITEM);
+            output.accept(DEBUGGER);
+        });
+    }
+}

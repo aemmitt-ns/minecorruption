@@ -1,0 +1,60 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+group = 'minecorruption'
+version = project.mod_version
+base { archivesName = 'minecorruption' }
+
+loom {
+    splitEnvironmentSourceSets()
+
+    mods {
+        "minecorruption" {
+            sourceSet sourceSets.main
+            sourceSet sourceSets.client
+        }
+    }
+}
+
+// In-game tests: `./gradlew :mod:runClientGameTest` starts the real client, drives it, and saves screenshots.
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = "minecorruption-test"
+        enableGameTests = false
+        enableClientGameTests = true
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+    // the emulator core, shipped inside the mod jar
+    implementation project(':core')
+    include project(':core')
+}
+
+processResources {
+    def version = project.version
+    inputs.property "version", version
+    filesMatching("fabric.mod.json") {
+        expand "version": version
+    }
+    // the demo firmware lives in core (its tests and CLI use it); ship it as built-in datapack content too
+    from(project(':core').file('src/main/resources/minecorruption/firmware')) {
+        into 'data/minecorruption/minecorruption/firmware/msp430'
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 25
+    it.options.encoding = 'UTF-8'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+}

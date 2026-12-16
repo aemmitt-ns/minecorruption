@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "minecorruption:block/computer" },
+    "facing=east":  { "model": "minecorruption:block/computer", "y": 90 },
+    "facing=south": { "model": "minecorruption:block/computer", "y": 180 },
+    "facing=west":  { "model": "minecorruption:block/computer", "y": 270 }
+  }
+}

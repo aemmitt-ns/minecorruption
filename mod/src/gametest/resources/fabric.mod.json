@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "minecorruption-test",
+  "version": "1.0.0",
+  "name": "Minecorruption in-game tests",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-client-gametest": ["minecorruption.mod.test.TerminalClientTest"]
+  },
+  "depends": { "minecorruption": "*" }
+}

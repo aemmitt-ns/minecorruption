@@ -1,0 +1,128 @@
+package minecorruption.mod.test;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import minecorruption.core.Machine;
+import minecorruption.mod.ComputerBlockEntity;
+import minecorruption.mod.FirmwareRegistry;
+import minecorruption.mod.Minecorruption;
+import minecorruption.mod.client.TerminalScreen;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.TestInput;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.RedstoneLampBlock;
+
+/**
+ * Plays through the demo lock in a real client: wrong password, right password, the
+ * debugger, the stack overflow, and a save/reload. Screenshots land in the run directory.
+ */
+public class TerminalClientTest implements FabricClientGameTest {
+    private static final BlockPos COMPUTER = new BlockPos(0, 200, 3);
+    private static final BlockPos LAMP = new BlockPos(0, 200, 5);
+
+    @Override public void runTest(ClientGameTestContext ctx) {
+        TestInput input = ctx.getInput();
+        TestSingleplayerContext world = ctx.worldBuilder().create();
+        TestServerContext server = world.getServer();
+
+        server.runCommand("fill -4 199 -3 4 199 7 minecraft:smooth_stone");
+        server.runCommand("tp @p 0.5 200 0.5 0 10");
+        server.runCommand("setblock 0 200 3 minecorruption:computer[facing=north]");
+        // a repeater takes the signal from the computer's back into a lamp, which lights its neighbours
+        server.runCommand("setblock 0 200 4 minecraft:repeater[facing=north]");
+        server.runCommand("setblock 0 200 5 minecraft:redstone_lamp");
+        server.runCommand("setblock 1 200 5 minecraft:redstone_lamp");
+        server.runCommand("setblock -1 200 5 minecraft:redstone_lamp");
+        server.runCommand("setblock 0 201 5 minecraft:redstone_lamp");
+        server.runCommand("time set noon");
+        ctx.waitTicks(40);
+        world.getConnection().waitForChunksRender();
+        check(signal(server) == 0, "door should start closed");
+        ctx.takeScreenshot("1-world-locked");
+
+        // the block's own terminal
+        input.lookAt(COMPUTER);
+        ctx.waitTicks(2);
+        input.pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+        ctx.waitForScreen(TerminalScreen.class);
+        ctx.waitTicks(10);
+        ctx.takeScreenshot("2-terminal-prompt");
+
+        type(ctx, "letmein");
+        check(signal(server) == 0, "wrong password must not open the door");
+        type(ctx, "hunter2");
+        check(signal(server) == 15, "right password should open the door, signal=" + signal(server));
+        ctx.takeScreenshot("3-terminal-granted");
+        input.pressKey(InputConstants.KEY_ESCAPE);
+        ctx.waitTicks(10);
+        check(lampLit(server), "lamp behind the computer should be lit");
+        ctx.takeScreenshot("4-world-open");
+
+        // reboot, then look at it in the debugger; the debugger must not open the door
+        server.runCommand("minecorruption reboot 0 200 3");
+        ctx.waitTicks(10);
+        check(signal(server) == 0, "reboot should close the door");
+        server.runCommand("item replace entity @p weapon.mainhand with minecorruption:debugger");
+        ctx.waitTicks(5);
+        input.lookAt(COMPUTER);
+        ctx.waitTicks(2);
+        input.pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+        ctx.waitForScreen(TerminalScreen.class);
+        type(ctx, "dis main 8");
+        type(ctx, "let pc = unlock");
+        type(ctx, "c");
+        type(ctx, "regs");
+        ctx.takeScreenshot("5-debugger");
+        check(signal(server) == 0, "the debugger works on a copy: the real door must stay shut");
+        input.pressKey(InputConstants.KEY_ESCAPE);
+        ctx.waitTicks(5);
+
+        // the real exploit, on the real terminal: overflow the buffer into main's return address
+        server.runCommand("item replace entity @p weapon.mainhand with minecraft:air");
+        ctx.waitTicks(5);
+        int unlock = server.computeOnServer(s -> FirmwareRegistry.get(Minecorruption.id("door")).firmware().symbols().get("unlock"));
+        input.lookAt(COMPUTER);
+        ctx.waitTicks(2);
+        input.pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+        ctx.waitForScreen(TerminalScreen.class);
+        type(ctx, String.format("AAAAAAAAAAAAAAAA\\x%02x\\x%02x", unlock & 0xff, unlock >> 8));
+        check(signal(server) == 15, "overflow should open the door, signal=" + signal(server));
+        ctx.takeScreenshot("6-terminal-exploited");
+        input.pressKey(InputConstants.KEY_ESCAPE);
+        ctx.waitTicks(5);
+
+        // leave the world and come back: the machine and its output are restored from disk
+        world.close();
+        world = world.getWorldSave().open();
+        server = world.getServer();
+        ctx.waitTicks(40);
+        check(signal(server) == 15, "door should still be open after reloading the world, signal=" + signal(server));
+        Machine.State state = server.computeOnServer(s ->
+                ((ComputerBlockEntity) s.overworld().getBlockEntity(COMPUTER)).machine().state());
+        check(state == Machine.State.HALTED, "machine state after reload: " + state);
+        world.close();
+    }
+
+    /** Types a line into the open terminal and gives the machine time to react. */
+    private static void type(ClientGameTestContext ctx, String line) {
+        ctx.getInput().typeChars(line);
+        ctx.getInput().pressKey(InputConstants.KEY_RETURN);
+        ctx.waitTicks(15);
+    }
+
+    /** What the computer emits from its back: it faces north, and a neighbour to the south asks looking north. */
+    private static int signal(TestServerContext server) {
+        return server.computeOnServer(s -> s.overworld().getSignal(COMPUTER, Direction.NORTH));
+    }
+
+    private static boolean lampLit(TestServerContext server) {
+        return server.computeOnServer(s -> s.overworld().getBlockState(LAMP).getValue(RedstoneLampBlock.LIT));
+    }
+
+    private static void check(boolean ok, String message) {
+        if (!ok) throw new AssertionError(message);
+    }
+}

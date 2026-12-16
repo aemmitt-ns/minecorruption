@@ -1,0 +1,67 @@
+package minecorruption.mod;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import minecorruption.core.Architecture;
+import minecorruption.core.Architectures;
+import minecorruption.core.Firmware;
+import minecorruption.core.IntelHex;
+import net.fabricmc.fabric.api.resource.v1.reloader.SimpleReloadListener;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.PreparableReloadListener;
+import net.minecraft.server.packs.resources.Resource;
+
+/**
+ * Firmware from datapacks: {@code data/<namespace>/minecorruption/firmware/<arch>/<name>.s} (assembly)
+ * or {@code .hex} (Intel HEX) becomes firmware {@code <namespace>:<name>}.
+ */
+public final class FirmwareRegistry extends SimpleReloadListener<Map<Identifier, FirmwareRegistry.Entry>> {
+    public record Entry(Architecture arch, Firmware firmware, int hash) {}
+
+    private static final String ROOT = "minecorruption/firmware";
+    private static volatile Map<Identifier, Entry> entries = Map.of();
+
+    public static Entry get(Identifier id) {
+        return entries.get(id);
+    }
+
+    public static Set<Identifier> ids() {
+        return entries.keySet();
+    }
+
+    @Override protected Map<Identifier, Entry> prepare(PreparableReloadListener.SharedState state) {
+        Map<Identifier, Entry> found = new TreeMap<>();
+        Map<Identifier, Resource> files = state.resourceManager().listResources(ROOT,
+                id -> id.getPath().endsWith(".s") || id.getPath().endsWith(".hex"));
+        for (Map.Entry<Identifier, Resource> file : files.entrySet()) {
+            // path is minecorruption/firmware/<arch>/<name>.<ext>
+            String[] parts = file.getKey().getPath().substring(ROOT.length() + 1).split("/");
+            if (parts.length != 2) {
+                Minecorruption.LOG.warn("Ignoring {}: expected {}/<arch>/<name>", file.getKey(), ROOT);
+                continue;
+            }
+            String name = parts[1].substring(0, parts[1].lastIndexOf('.'));
+            try (InputStream in = file.getValue().open()) {
+                byte[] bytes = in.readAllBytes();
+                String text = new String(bytes, StandardCharsets.UTF_8);
+                Architecture arch = Architectures.get(parts[0]);
+                Firmware firmware = parts[1].endsWith(".hex") ? IntelHex.parse(text) : arch.assemble(text);
+                Identifier id = Identifier.fromNamespaceAndPath(file.getKey().getNamespace(), name);
+                found.put(id, new Entry(arch, firmware, Arrays.hashCode(bytes)));
+            } catch (IOException | RuntimeException e) {
+                Minecorruption.LOG.error("Could not load firmware {}: {}", file.getKey(), e.getMessage());
+            }
+        }
+        return found;
+    }
+
+    @Override protected void apply(Map<Identifier, Entry> found, PreparableReloadListener.SharedState state) {
+        entries = Map.copyOf(found);
+        Minecorruption.LOG.info("Loaded {} firmware image(s): {}", found.size(), found.keySet());
+    }
+}

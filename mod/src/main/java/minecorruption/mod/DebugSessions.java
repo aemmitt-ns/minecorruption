@@ -1,0 +1,51 @@
+package minecorruption.mod;
+
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import minecorruption.core.Debugger;
+import minecorruption.core.Machine;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+
+/**
+ * One debugger per player, each on its own copy of a machine. Nothing here can
+ * reach the block the copy was taken from: a mirror has no connection to the world.
+ */
+public final class DebugSessions {
+    /** Cap on one command's work, so a looping program can't stall the server. */
+    private static final int STEPS_PER_COMMAND = 1_000_000;
+
+    private record Session(BlockPos pos, Debugger debugger) {}
+
+    private static final Map<UUID, Session> SESSIONS = new ConcurrentHashMap<>();
+
+    private DebugSessions() {}
+
+    static void open(ServerPlayer player, ComputerBlockEntity computer) {
+        Machine live = computer.machine();
+        if (live == null) {
+            player.sendSystemMessage(Component.literal("This computer has no firmware to debug."));
+            return;
+        }
+        Debugger debugger = new Debugger(live.mirror());
+        debugger.setRunBudget(STEPS_PER_COMMAND);
+        BlockPos pos = computer.getBlockPos();
+        SESSIONS.put(player.getUUID(), new Session(pos, debugger));
+        Net.open(player, pos, true, "debugger: " + computer.firmwareId(),
+                "mirroring device to debugger for local analysis... done.\n"
+                        + "this is a copy: nothing you do here reaches the real device.\n"
+                        + "type help for commands.\n\n" + debugger.describe());
+    }
+
+    static void input(ServerPlayer player, BlockPos pos, String line) {
+        Session session = SESSIONS.get(player.getUUID());
+        if (session == null || !session.pos.equals(pos)) return;
+        Net.output(player, pos, true, "> " + line + "\n" + session.debugger.exec(line));
+    }
+
+    static void close(ServerPlayer player) {
+        SESSIONS.remove(player.getUUID());
+    }
+}
