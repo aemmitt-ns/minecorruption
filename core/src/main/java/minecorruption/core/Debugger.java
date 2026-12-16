@@ -35,6 +35,8 @@ public final class Debugger {
             io                   show the redstone ports
             rsin <face> <0-f>    pretend a redstone signal arrives at a face
             reset, r             power-cycle the machine
+            calc <sum>           a calculator, e.g.  calc 0x41 ^ 0x2a
+                                 decimal unless 0x; + - * / % & | ^ ~ << >> ( )
             hint [n]             the next hint for this level, or hint number n
             help asm             a short guide to reading the assembly
             numbers are hex; program names and registers work as addresses
@@ -129,6 +131,12 @@ public final class Debugger {
                     io();
                 }
                 case "reset", "r" -> { m.reset(); status(); }
+                case "calc", "=" -> line(Calc.describe(Calc.evaluate(trimmed.substring(t[0].length()), name -> {
+                    Integer symbol = m.firmware().symbols().get(name);
+                    if (symbol != null) return symbol;
+                    int register = m.cpu().registerNames().indexOf(name.toLowerCase(Locale.ROOT));
+                    return register >= 0 ? m.cpu().register(register) : null;
+                })));
                 case "hint", "hints" -> {
                     List<String> hints = m.firmware().hints();
                     if (t.length > 1) nextHint = Integer.parseInt(t[1]) - 1;

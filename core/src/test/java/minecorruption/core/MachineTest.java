@@ -332,10 +332,28 @@ class MachineTest {
         assertTrue(d.exec("write 2000").contains("missing argument"));
         assertTrue(d.exec("write 2000 4").contains("bad number"));
 
+        // calc: decimal unless 0x, C-style operators, names and registers, answer in several forms
+        assertEquals("= 107   hex 0x6b   binary 01101011   text 'k'\n", d.exec("calc 0x41^0x2a"));
+        assertEquals("= 14   hex 0xe   binary 00001110\n", d.exec("calc 2 + 3 * 4"));
+        assertEquals("= 20   hex 0x14   binary 00010100\n", d.exec("calc (2+3)*4"));
+        assertEquals("= 26729   hex 0x6869   text 'hi'\n", d.exec("calc 'h' << 8 | 'i'"));
+        assertEquals("= -2   hex 0xfffe (as a 16-bit number)\n", d.exec("calc 3 - 5"));
+        assertEquals("= 65280   hex 0xff00\n", d.exec("calc ~0xff & 0xffff"));
+        assertEquals("= 4660   hex 0x1234\n", d.exec("= 0x3412 >> 8 | (0x3412 & 0xff) << 8"));
+        assertEquals("= 100000   hex 0x186a0\n", d.exec("calc 1000 * 100"));
+        assertTrue(d.exec("calc secret + 1").contains("hex 0x" + Integer.toHexString(d.machine().firmware().symbols().get("secret") + 1)));
+        assertTrue(d.exec("calc sp").startsWith("= " + d.machine().cpu().register(1)));
+        assertTrue(d.exec("calc 2a").contains("write hex numbers as 0x2a"));
+        assertTrue(d.exec("calc 1/0").contains("division by zero"));
+        assertTrue(d.exec("calc 1 +").contains("missing"));
+        assertTrue(d.exec("calc (1").contains("missing )"));
+        assertTrue(d.exec("calc bogus").contains("unknown name"));
+
         String guide = d.exec("help asm");
         assertTrue(guide.contains("@r15") && guide.contains("stack pointer"), guide);
         assertTrue(guide.lines().allMatch(l -> l.length() <= 78), "guide lines must fit a narrow terminal");
         assertTrue(d.exec("help").contains("help asm"));
+        assertTrue(d.exec("help").lines().allMatch(l -> l.length() <= 78), "help lines must fit a narrow terminal");
 
         assertTrue(d.exec("r").contains("start:"));     // r is short for reset
         d.exec("u check");
