@@ -52,6 +52,7 @@ public class TerminalClientTest implements FabricClientGameTest {
         input.pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
         ctx.waitForScreen(TerminalScreen.class);
         ctx.waitTicks(10);
+        check(textInputEnabled(ctx), "the terminal must switch keyboard text input on, or real typing never arrives");
         ctx.takeScreenshot("2-terminal-prompt");
 
         type(ctx, "letmein");
@@ -61,6 +62,7 @@ public class TerminalClientTest implements FabricClientGameTest {
         ctx.takeScreenshot("3-terminal-granted");
         input.pressKey(InputConstants.KEY_ESCAPE);
         ctx.waitTicks(10);
+        check(!textInputEnabled(ctx), "text input should be switched off again when the terminal closes");
         check(lampLit(server), "lamp behind the computer should be lit");
         ctx.takeScreenshot("4-world-open");
 
@@ -149,6 +151,22 @@ public class TerminalClientTest implements FabricClientGameTest {
 
     private static boolean lampLit(TestServerContext server) {
         return server.computeOnServer(s -> s.overworld().getBlockState(LAMP).getValue(RedstoneLampBlock.LIT));
+    }
+
+    /** The test's own typing bypasses the keyboard, so check the switch real keystrokes depend on. */
+    private static boolean textInputEnabled(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(client -> {
+            try {
+                java.lang.reflect.Field manager = client.getClass().getDeclaredField("textInputManager");
+                manager.setAccessible(true);
+                Object m = manager.get(client);
+                java.lang.reflect.Field enabled = m.getClass().getDeclaredField("textInputEnabled");
+                enabled.setAccessible(true);
+                return enabled.getBoolean(m);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        });
     }
 
     private static ComputerBlockEntity computer(MinecraftServer server, BlockPos pos) {

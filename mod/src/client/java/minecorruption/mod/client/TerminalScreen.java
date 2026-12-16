@@ -121,6 +121,19 @@ public final class TerminalScreen extends Screen {
 
     // ---- input --------------------------------------------------------------
 
+    /**
+     * Typed characters only arrive while the game has text input switched on, which it
+     * normally does for a focused text box. This screen has none, so it asks for itself.
+     */
+    @Override protected void init() {
+        minecraft.onTextInputFocusChange(this, true);
+    }
+
+    @Override public void removed() {
+        minecraft.onTextInputFocusChange(this, false);
+        super.removed();
+    }
+
     @Override public boolean charTyped(CharacterEvent event) {
         int c = event.codepoint();
         if (c >= 0x20 && c < 0x7F && input.length() < Net.MAX_LINE) input.append((char) c);

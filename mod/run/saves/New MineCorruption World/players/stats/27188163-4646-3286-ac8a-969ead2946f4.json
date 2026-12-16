@@ -1,0 +1,21 @@
+{
+  "stats": {
+    "minecraft:used": {
+      "minecraft:comparator": 1,
+      "minecraft:redstone_lamp": 1,
+      "minecorruption:computer": 1
+    },
+    "minecraft:custom": {
+      "minecraft:sprint_one_cm": 113,
+      "minecraft:time_since_rest": 6563,
+      "minecraft:walk_one_cm": 6365,
+      "minecraft:total_world_time": 8534,
+      "minecraft:fly_one_cm": 22020,
+      "minecraft:sneak_time": 47,
+      "minecraft:play_time": 6563,
+      "minecraft:jump": 6,
+      "minecraft:time_since_death": 6563
+    }
+  },
+  "DataVersion": 5136
+}
