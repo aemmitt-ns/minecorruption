@@ -27,6 +27,7 @@ public final class Debugger {
             let <addr> = <byte>  set a byte of memory
             read <addr> [n]      hex dump n bytes (default 40)
             mem [addr]           point the memory pane at an address (none: follow sp)
+            code [addr]          point the code pane at an address (none: follow pc)
             dis [addr] [n]       disassemble n instructions (default 10, from pc)
             in <text>            answer an input prompt (\\xNN for a raw byte)
             inhex <hex bytes>    answer an input prompt with raw bytes
@@ -45,6 +46,8 @@ public final class Debugger {
     private final StringBuilder out = new StringBuilder();
     private int runBudget = 5_000_000;
     private int nextHint;
+    private Integer codeTop;             // null: the code listing follows the program counter
+    private int codeTopPc = -1;          // where pc was when the listing was last moved by hand
     private Integer memoryBase;          // null: the memory pane follows the stack pointer
 
     public Debugger(Machine machine) {
@@ -90,6 +93,8 @@ public final class Debugger {
                     line((m.breakpoints().contains(a) ? "breakpoint at " : "removed breakpoint at ") + addr(a));
                 }
                 case "mem" -> memoryBase = t.length > 1 ? value(t[1]) & ~0xF : null;
+                case "code" -> pinCode(t.length > 1 ? value(t[1]) : null);
+                case "scroll" -> pinCode(moved(listingTop(), Integer.parseInt(t[1])));
                 case "b", "break" -> { m.breakpoints().add(value(t[1])); line("breakpoint at " + addr(value(t[1]))); }
                 case "u", "unbreak" -> line(m.breakpoints().remove(value(t[1])) ? "removed" : "no breakpoint there");
                 case "bl" -> {
@@ -213,7 +218,8 @@ public final class Debugger {
         for (int i = 0; i < registers.length; i++) registers[i] = cpu.register(i);
 
         List<DebugView.Line> code = new java.util.ArrayList<>();
-        int a = codeStart(pc, codeLines / 3);
+        if (pc != codeTopPc) codeTop = null;        // the program moved: go back to following it
+        int a = listingTop();
         for (int i = 0; i < codeLines; i++) {
             Disassembler.Insn insn = disasm.decode(m.bus(), a);
             String label = labels.get(a);
@@ -240,6 +246,43 @@ public final class Debugger {
         };
         return new DebugView(status, pc, cpu.registerNames(), registers, (cpu.registerBits() + 3) / 4, cpu.flags(),
                 code, base, memory, rsIn, rsOut);
+    }
+
+    private static final int CONTEXT_LINES = 4;
+
+    /** First address of the code listing: wherever it was put by hand, else a few lines above pc. */
+    private int listingTop() {
+        return codeTop != null ? codeTop : codeStart(m.cpu().pc(), CONTEXT_LINES);
+    }
+
+    private void pinCode(Integer address) {
+        codeTop = address == null ? null : address & (m.bus().size() - 1);
+        codeTopPc = m.cpu().pc();
+    }
+
+    /** The address {@code lines} instructions after (or, if negative, before) {@code from}. No limit either way. */
+    private int moved(int from, int lines) {
+        int a = from;
+        for (int i = 0; i < lines; i++) a += disasm.decode(m.bus(), a).length();
+        for (int i = 0; i > lines; i--) a = before(a);
+        return a;
+    }
+
+    /**
+     * The instruction just before {@code address}. Instructions vary in length, so this
+     * walks forward from the nearest earlier name; with none to go by it steps back one word.
+     */
+    private int before(int address) {
+        Map.Entry<Integer, String> known = labels.lowerEntry(address);
+        if (known != null && address - known.getKey() < 4096) {
+            int a = known.getKey(), previous = a;
+            while (a < address) {
+                previous = a;
+                a += disasm.decode(m.bus(), a).length();
+            }
+            if (a == address) return previous;
+        }
+        return address - 2;
     }
 
     /**

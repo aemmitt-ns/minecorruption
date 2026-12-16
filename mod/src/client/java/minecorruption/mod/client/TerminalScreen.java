@@ -47,7 +47,6 @@ public final class TerminalScreen extends Screen {
     private DebugView view, previous;        // debugger sessions only: what the panes show, and what they showed before
     private final List<Integer> codeAddresses = new ArrayList<>();   // address on each visible code row, -1 for a name
     private String lastCommand = "";
-    private int codeScroll;                  // lines the code pane is scrolled away from where it would sit
     private boolean panesHidden;             // F6: give the whole window to the console, for reading long output
 
     public TerminalScreen(BlockPos pos, boolean debugger, String title, String text) {
@@ -89,7 +88,6 @@ public final class TerminalScreen extends Screen {
         previous = view;
         view = next;
         wrappedCols = -1;
-        if (previous == null || previous.pc() != next.pc()) codeScroll = 0;    // follow the program again once it moves
     }
 
     void append(String text) {
@@ -232,10 +230,7 @@ public final class TerminalScreen extends Screen {
             text.add(String.format("  %04x: %-14s %s", line.address(), line.bytes(), line.text()));
             addresses.add(line.address());
         }
-        int last = Math.max(0, text.size() - codeRows);
-        int home = Math.max(0, Math.min(pcRow - codeRows / 3, last));
-        codeScroll = Math.max(-home, Math.min(codeScroll, last - home));
-        int first = home + codeScroll;
+        int first = 0;       // the server decides where the listing starts, so it can be scrolled without limit
         row(g, "code", gx, gy, DIM);
         codeAddresses.clear();
         for (int r = 0; r < codeRows && first + r < text.size(); r++) {
@@ -446,7 +441,7 @@ public final class TerminalScreen extends Screen {
             int row = Math.floorDiv(gridY, CELL_H), memTop = 1 + codeRows();
             boolean leftSide = gridX >= 0 && gridX < (cols() - SIDE_COLS - 2) * CELL_W;
             if (leftSide && row >= 0 && row < memTop) {
-                codeScroll -= notches;
+                ClientPlayNetworking.send(new Net.Input(pos, true, "@scroll " + -notches));
                 return true;
             }
             if (leftSide && row >= memTop && row <= memTop + memoryRows()) {

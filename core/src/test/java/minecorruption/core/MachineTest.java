@@ -205,6 +205,31 @@ class MachineTest {
         assertEquals(64, v.memory().length);
         assertEquals((m.cpu().register(1) & ~0xF) - 0x10, v.memoryBase());    // follows the stack
 
+        // the code pane scrolls any distance, in either direction, and snaps back when the program moves
+        int top = v.code().get(0).address();
+        d.exec("scroll 3");
+        assertEquals(v.code().get(3).address(), d.view(12, 4).code().get(0).address());
+        d.exec("scroll -3");
+        assertEquals(top, d.view(12, 4).code().get(0).address());
+        d.exec("scroll -6");
+        assertEquals(d.view(12, 4).code().get(6).address(), top);
+        d.exec("scroll 5000");
+        assertTrue(d.view(12, 4).code().get(0).address() > 0x6000);
+        d.exec("scroll -5200");                      // back past the start of the program, into empty memory
+        int far = d.view(12, 4).code().get(0).address();
+        assertTrue(far < 0x4400 && far > 0x3000, Integer.toHexString(far));
+        d.exec("code main");
+        assertEquals("main", d.view(12, 4).code().get(0).label());
+        d.exec("code");
+        assertEquals(top, d.view(12, 4).code().get(0).address());
+        d.exec("scroll 40");
+        d.exec("s");
+        assertTrue(d.view(12, 4).code().stream().anyMatch(l -> l.address() == m.cpu().pc()), "stepping should bring pc back into view");
+        d.exec("b check");
+        d.exec("r");
+        d.exec("c");
+        d.exec("in hunter2");
+
         d.exec("mem secret");
         v = d.view(12, 4);
         assertTrue(new String(v.memory(), java.nio.charset.StandardCharsets.ISO_8859_1).contains("hunter2")

@@ -41,9 +41,9 @@ public final class DebugSessions {
         sendView(player, pos, debugger);
     }
 
-    /** More code than fits on screen, so the code pane can be scrolled without asking again. */
+    /** As much as the largest layout shows. Scrolling a pane asks the server for a different window. */
     private static void sendView(ServerPlayer player, BlockPos pos, Debugger debugger) {
-        ServerPlayNetworking.send(player, new Net.View(pos, debugger.view(72, 12).encode()));
+        ServerPlayNetworking.send(player, new Net.View(pos, debugger.view(32, 12).encode()));
     }
 
     static void input(ServerPlayer player, BlockPos pos, String line) {
