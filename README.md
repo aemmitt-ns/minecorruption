@@ -57,8 +57,8 @@ helpers), `crt0.S` (startup) and `mc.ld` (memory layout: data from `0x2000`, sta
 
     tools/build-c-firmware.sh
 
-It needs TI's msp430-gcc; set `MSP430_GCC` to its folder if it isn't in
-`~/Downloads/msp430-gcc-9.3.1.11_macos`. Each program becomes a `.hex` and a `.sym` next to
+It needs TI's msp430-gcc ("toolchain only" download) unpacked as `msp430-gcc/` at the top of
+the project, which git ignores; or set `MSP430_GCC` to a copy elsewhere. Each program becomes a `.hex` and a `.sym` next to
 the assembly levels, and both are committed, so building the mod does not need the compiler.
 
 ## The machine (MSP430)

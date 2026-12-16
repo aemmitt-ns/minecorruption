@@ -2,11 +2,12 @@
 # Compiles every firmware-c/*.c into Intel HEX plus a symbol list, next to the
 # assembly levels, where the mod and the tests pick them up.
 #
-# Needs TI's msp430-gcc. Point MSP430_GCC at its folder if it isn't in the default place.
+# Needs TI's msp430-gcc in msp430-gcc/ at the top of the project (not committed).
+# Set MSP430_GCC to use one somewhere else.
 set -e
 cd "$(dirname "$0")/.."
 
-MSP430_GCC=${MSP430_GCC:-$HOME/Downloads/msp430-gcc-9.3.1.11_macos}
+MSP430_GCC=${MSP430_GCC:-$PWD/msp430-gcc}
 BIN="$MSP430_GCC/bin"
 if [ ! -x "$BIN/msp430-elf-gcc" ]; then
     echo "msp430-elf-gcc not found in $BIN. Set MSP430_GCC to the toolchain folder." >&2
