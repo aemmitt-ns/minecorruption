@@ -69,7 +69,7 @@ Type `help` at the prompt.
 ### Demo level: the relay station
 
 Stand on flat ground facing south and run `/function minecorruption:station`. It builds a
-three-room station with three computers chained by redstone:
+four-room station with four computers, the first two chained by redstone:
 
 1. **Gate** (`station_gate`): the password is scrambled in memory. The right one opens the
    door beside it; after that the computer is a relay that sends a signal of whatever
@@ -79,6 +79,9 @@ three-room station with three computers chained by redstone:
    answer. Then it wants the response to a random challenge.
 3. **Vault** (`station_vault`): its password is in a security module, not in memory, so the
    debugger can't find it. It is written down somewhere in the building.
+
+4. **Guard** (`station_guard`): its badge list has been wiped, so no badge is right. It keeps
+   8 bytes for the answer and accepts 16; the overflow lands on the word it checks next.
 
 Each has hints (`hint` in the debugger). The building comes from `tools/gen_station.py`.
 

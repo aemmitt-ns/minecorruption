@@ -227,6 +227,26 @@ class DeviceAndLevelTest {
         assertTrue(m.mpu().enabled());
     }
 
+    @Test void stationGuardIsOpenedByOverflowingItsBadgeBuffer() {
+        Machine m = withHints("station_guard");
+        assertEquals(4, m.firmware().hints().size());
+        StringBuilder text = listen(m);
+        m.run(BIG);
+        type(m, "12345678");                           // fits: an honest badge is simply not on the list
+        assertTrue(text.toString().endsWith("Badge not recognised.\nBadge number?\n"), text.toString());
+        type(m, "AAAAAAAAAAAA");                        // spills into the authorisation word, with the wrong value
+        assertTrue(text.toString().endsWith("Authorisation word damaged. Try again.\nBadge number?\n"), text.toString());
+        assertEquals(0, m.redstone().output(RedstonePort.RIGHT));
+        type(m, "AAAAAAAAKO");                          // right letters, wrong order: low byte comes first
+        assertEquals(0, m.redstone().output(RedstonePort.RIGHT));
+        type(m, "0123456789abcdef");                    // the most it accepts does no harm beyond the word
+        assertEquals(Machine.State.WAITING_INPUT, m.state());
+        type(m, "AAAAAAAAOK");
+        assertEquals(15, m.redstone().output(RedstonePort.RIGHT));
+        assertEquals(Machine.State.HALTED, m.state());
+        assertTrue(text.toString().endsWith("Authorised.\n"));
+    }
+
     // ---- devices ------------------------------------------------------------
 
     @Test void randomWordsAreRepeatableOnlyWithASeed() {

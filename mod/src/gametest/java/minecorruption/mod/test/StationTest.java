@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 public class StationTest implements FabricClientGameTest {
     // the function is run from here; the building starts two blocks further south
     private static final int X = 40, Y = 200, Z = 0;
-    private static final BlockPos GATE = at(2, 1, 8), LINK = at(2, 1, 16), VAULT = at(2, 1, 24);
+    private static final BlockPos GATE = at(2, 1, 8), LINK = at(2, 1, 16), VAULT = at(2, 1, 24), GUARD = at(2, 1, 32);
 
     private static BlockPos at(int x, int y, int z) {
         return new BlockPos(X + x, Y + y, Z + 2 + z);
@@ -30,7 +30,7 @@ public class StationTest implements FabricClientGameTest {
         try (TestSingleplayerContext world = ctx.worldBuilder().create()) {
             TestServerContext server = world.getServer();
             server.runCommand("time set noon");
-            server.runCommand("fill 30 199 -12 50 199 34 minecraft:grass_block");
+            server.runCommand("fill 30 199 -12 50 199 44 minecraft:grass_block");
             server.runCommand("tp @p 40.5 200 -9.5 0 0");
             ctx.waitTicks(20);
             server.runCommand("execute as @p positioned " + X + " " + Y + " " + Z + " run function minecorruption:station");
@@ -40,7 +40,7 @@ public class StationTest implements FabricClientGameTest {
 
             check(computer(server, GATE) != null && computer(server, LINK) != null && computer(server, VAULT) != null,
                     "the function should place three computers");
-            check(!doorOpen(server, 8) && !doorOpen(server, 16) && !doorOpen(server, 24), "all three doors should start shut");
+            check(!doorOpen(server, 8) && !doorOpen(server, 16) && !doorOpen(server, 24) && !doorOpen(server, 32), "all four doors should start shut");
             check(input(server, LINK) == 0, "the link receiver should start with no signal");
             String sign = server.computeOnServer(s -> String.valueOf(s.overworld().getBlockEntity(at(4, 2, 12))));
             check(sign.contains("Sign"), "the service note should be a sign, found " + sign);
@@ -91,9 +91,20 @@ public class StationTest implements FabricClientGameTest {
             server.runCommand("tp @p 39.5 200 20.5 -20 5");
             ctx.waitTicks(20);
             ctx.takeScreenshot("s4-room3-vault-open");
+
+            // 4: the guard has no valid badge at all; too long an answer overwrites its authorisation word
+            type(server, GUARD, "12345678");
+            ctx.waitTicks(10);
+            check(!doorOpen(server, 32), "an honest badge should not open door 4");
+            type(server, GUARD, "AAAAAAAAOK");
+            ctx.waitTicks(10);
+            check(doorOpen(server, 32), "the overflow should open door 4");
+            server.runCommand("tp @p 39.5 200 28.5 -20 5");
+            ctx.waitTicks(20);
+            ctx.takeScreenshot("s5-room4-guard-open");
             server.runCommand("tp @p 40.5 200 -9.5 0 0");
             ctx.waitTicks(20);
-            ctx.takeScreenshot("s5-station-all-open");
+            ctx.takeScreenshot("s6-station-all-open");
         }
     }
 

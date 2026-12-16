@@ -1,0 +1,16 @@
+This computer has lost its badge list, so no badge number is right. But
+look at how much room it makes for your answer, and how much it accepts:
+dis start 12
+---
+It keeps 8 bytes for the badge. Right after them sits a 2-byte
+"authorisation word" that it checks afterwards. Yet it accepts up to 16
+characters. Give this copy a long badge:   in AAAAAAAAAAAA
+then look where it went:   mem sp
+---
+Characters 9 and 10 landed on the authorisation word, and the lock said
+the word was damaged. Find the value it wants there: the "cmp" after
+judge. A 16-bit number is stored low byte first, and   calc   shows a
+number as text.
+---
+0x4b4f is the letters K and O, and the O is stored first. So the badge is
+any eight characters followed by OK.
