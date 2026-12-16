@@ -24,6 +24,7 @@ fabricApi {
         modId = "minecorruption-test"
         enableGameTests = false
         enableClientGameTests = true
+        eula = true     // the dedicated-server test needs the Minecraft EULA accepted; agreed to by the project owner
     }
 }
 

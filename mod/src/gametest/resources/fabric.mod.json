@@ -5,7 +5,7 @@
   "name": "Minecorruption in-game tests",
   "environment": "*",
   "entrypoints": {
-    "fabric-client-gametest": ["minecorruption.mod.test.TerminalClientTest"]
+    "fabric-client-gametest": ["minecorruption.mod.test.TerminalClientTest", "minecorruption.mod.test.DedicatedServerTest"]
   },
   "depends": { "minecorruption": "*" }
 }

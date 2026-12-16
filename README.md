@@ -15,7 +15,8 @@ Fabric mod for Minecraft 26.4 built on it.
     ./gradlew :core:test                 # emulator unit tests
     ./gradlew :mod:build                 # mod jar -> mod/build/libs/
     ./gradlew :mod:runClient             # play with the mod in a development client
-    ./gradlew :mod:runClientGameTest     # automated play-through; screenshots in mod/build/run/clientGameTest/screenshots
+    ./gradlew :mod:runClientGameTest     # automated play-throughs (single-player, then a dedicated server);
+                                         # screenshots in mod/build/run/clientGameTest/screenshots
 
     ./gradlew :core:installDist          # terminal debugger, no Minecraft needed
     core/build/install/minecorruption/bin/minecorruption [firmware.s | firmware.hex]
