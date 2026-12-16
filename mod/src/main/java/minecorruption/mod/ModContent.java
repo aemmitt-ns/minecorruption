@@ -21,7 +21,10 @@ public final class ModContent {
 
     public static final Block COMPUTER = Registry.register(BuiltInRegistries.BLOCK, COMPUTER_KEY,
             new ComputerBlock(BlockBehaviour.Properties.of().strength(3.5f)
-                    .lightLevel(state -> state.getValue(ComputerBlock.POWERED) ? 7 : 0).setId(COMPUTER_KEY)));
+                    .lightLevel(state -> state.getValue(ComputerBlock.POWERED) ? 7 : 0)
+                    // Not a conductor: a signal arriving at one face must reach the firmware and nothing
+                    // else. An ordinary solid block would pass it on to whatever touches its other faces.
+                    .isRedstoneConductor((state, level, pos) -> false).setId(COMPUTER_KEY)));
 
     public static final Item COMPUTER_ITEM = Registry.register(BuiltInRegistries.ITEM, COMPUTER_ITEM_KEY,
             new BlockItem(COMPUTER, new Item.Properties().setId(COMPUTER_ITEM_KEY).useBlockDescriptionPrefix()));

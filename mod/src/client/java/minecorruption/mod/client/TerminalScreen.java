@@ -23,7 +23,8 @@ import net.minecraft.network.chat.Component;
 public final class TerminalScreen extends Screen {
     private static final int CELL_W = 6, CELL_H = 10, PAD = 6, TITLE_H = 12;
     private static final int MARGIN_TOP = 14, MARGIN_BOTTOM = 46;    // the bottom margin keeps clear of the hotbar and hearts
-    private static final int WANTED_COLS = 100, MAX_COLS = 132, MAX_BUFFER = 64_000;
+    private static final int WANTED_COLS = 90, SIDE_MARGIN = 16, MAX_COLS = 132, MAX_BUFFER = 64_000;
+    private static int sizeNudge;            // F2/F3: text size steps away from the automatic choice; kept between screens
     private static final int BACKGROUND = 0xD8000000, TITLE_BAR = 0xE0102010, BORDER = 0xFF2E8B3A;
     private static final int TEXT = 0xFF9EF7A6, DIM = 0xFF4F9E58, INPUT = 0xFFFFFFFF;
     private static final int CHANGED = 0xFFFFE066, ALERT = 0xFFFF5C5C, NAME = 0xFF7FD6FF, CURRENT_LINE = 0xFF14401C;
@@ -107,14 +108,19 @@ public final class TerminalScreen extends Screen {
      */
     private float scale() {
         int gui = Math.max(1, minecraft.getWindow().getGuiScale());
-        int smallest = (gui + 1) / 2;
+        int smallest = (gui + 1) / 2, chosen = smallest;
         for (int k = gui; k > smallest; k--) {
-            if (colsAt((float) k / gui) >= WANTED_COLS) return (float) k / gui;
+            if (colsAt((float) k / gui) >= WANTED_COLS) {
+                chosen = k;
+                break;
+            }
         }
-        return (float) smallest / gui;
+        // the player's own adjustment, limited to sizes that still exist
+        sizeNudge = Math.max(1 - chosen, Math.min(sizeNudge, gui - chosen));
+        return (float) (chosen + sizeNudge) / gui;
     }
 
-    private int colsAt(float scale) { return (int) ((width - 40) / scale - 2 * PAD) / CELL_W; }
+    private int colsAt(float scale) { return (int) ((width - SIDE_MARGIN) / scale - 2 * PAD) / CELL_W; }
 
     // everything below is in the terminal's own (shrunk) units: screen units divided by scale()
     private int cols() { return Math.max(20, Math.min(MAX_COLS, colsAt(scale()))); }
@@ -168,7 +174,7 @@ public final class TerminalScreen extends Screen {
             g.text(font, view.status(), statusX, y0 + 2, view.status().startsWith("fault") ? ALERT : TEXT, false);
         }
         String hint = scroll > 0 ? "[scrolled: PgDn]" : panes ? "[F5 run  F6 panes  F7 step  F8 over  F9 out  Enter repeats]"
-                : debugger && panesHidden ? "[F6 shows the panes]" : "[Esc to close]";
+                : debugger && panesHidden ? "[F6 shows the panes]" : "[F2/F3 text size  Esc closes]";
         g.text(font, hint, x1 - PAD - font.width(hint), y0 + 2, DIM, false);
 
         int gx = x0 + PAD, gy = y0 + TITLE_H + PAD;       // top-left of the character grid
@@ -345,6 +351,8 @@ public final class TerminalScreen extends Screen {
             case InputConstants.KEY_BACKSPACE -> { if (input.length() > 0) input.setLength(input.length() - 1); }
             case InputConstants.KEY_UP -> recall(historyIndex - 1);
             case InputConstants.KEY_DOWN -> recall(historyIndex + 1);
+            case InputConstants.KEY_F2 -> { sizeNudge--; wrappedCols = -1; }
+            case InputConstants.KEY_F3 -> { sizeNudge++; wrappedCols = -1; }
             case InputConstants.KEY_F5 -> command("c");
             case InputConstants.KEY_F6 -> { if (debugger) panesHidden = !panesHidden; }
             case InputConstants.KEY_F7 -> command("s");

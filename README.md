@@ -28,6 +28,7 @@ Type `help` at the prompt.
 
 - **Lock Computer** block and **Debugger** item, both in the creative Redstone tab.
 - Right-click the computer for its terminal. Type a line and press Enter; `\xNN` enters a raw byte.
+  F2 and F3 make the text smaller and larger.
 - Right-click it holding the debugger for a debugger on a private copy of the machine.
   Nothing done there reaches the real block.
   With enough room it shows panes: code around the current instruction, registers, memory
@@ -64,6 +65,22 @@ Type `help` at the prompt.
 | `dice`     | challenge and response with random numbers and hex                     |
 | `quiz`     | a times-table lock, written in C: what compiled code looks like          |
 | `vault`    | a lock done properly: security module plus memory protection; the password is hidden in the world |
+
+### Demo level: the relay station
+
+Stand on flat ground facing south and run `/function minecorruption:station`. It builds a
+three-room station with three computers chained by redstone:
+
+1. **Gate** (`station_gate`): the password is scrambled in memory. The right one opens the
+   door beside it; after that the computer is a relay that sends a signal of whatever
+   strength you type down a cable to the next computer.
+2. **Link receiver** (`station_link`): does nothing until the signal reaching it has one
+   exact strength. The cable loses strength along the way, so full power is the wrong
+   answer. Then it wants the response to a random challenge.
+3. **Vault** (`station_vault`): its password is in a security module, not in memory, so the
+   debugger can't find it. It is written down somewhere in the building.
+
+Each has hints (`hint` in the debugger). The building comes from `tools/gen_station.py`.
 
 ### Writing firmware in C
 
