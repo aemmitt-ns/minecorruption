@@ -18,11 +18,15 @@ public final class Debugger {
             s [n]                step n instructions (default 1)
             n                    step, but run a called routine to its end
             f                    finish: run until the current routine returns
+            back [n]             undo the last n steps (default 1)
             b <addr>             set a breakpoint
             u <addr>             remove a breakpoint
             t <addr>             toggle a breakpoint
             bl                   list breakpoints
+            watch <addr|reg>     stop when a register or memory word changes
+            unwatch [addr|reg]   remove a watch (none: remove them all)
             regs                 show registers
+            stack [n]            show the top n words of the stack (default 8)
             let <reg> = <value>  set a register
             let <addr> = <byte>  set a byte of memory
             read <addr> [n]      hex dump n bytes (default 40)
@@ -58,6 +62,7 @@ public final class Debugger {
         disasm = m.architecture().disassembler();
         addrDigits = (m.architecture().addressBits() + 3) / 4;
         for (Map.Entry<String, Integer> e : m.firmware().symbols().entrySet()) labels.put(e.getValue(), e.getKey());
+        m.enableHistory();
         m.setHost(new Host() {
             @Override public void consoleOutput(int ch) {
                 out.append(ch == '\n' || (ch >= 0x20 && ch < 0x7F) ? (char) ch : '.');
@@ -85,8 +90,37 @@ public final class Debugger {
                 case "c", "continue" -> resume();
                 case "s", "step" -> {
                     int n = t.length > 1 ? Integer.parseInt(t[1]) : 1;
-                    for (int i = 0; i < n && m.state() == Machine.State.RUNNING; i++) m.step();
+                    m.syncWatches();
+                    for (int i = 0; i < n && m.state() == Machine.State.RUNNING; i++) {
+                        m.step();
+                        if (m.watchTriggered()) {
+                            line(m.watchMessage());
+                            break;
+                        }
+                    }
                     status();
+                }
+                case "back", "bk" -> {
+                    int n = t.length > 1 ? Integer.parseInt(t[1]) : 1, done = 0;
+                    while (done < n && m.stepBack()) done++;
+                    if (done < n) line(done == 0 ? "nothing to undo" : "went back " + done + ": that is as far as the history goes");
+                    status();
+                }
+                case "watch" -> {
+                    Machine.Watch w = watchFor(t[1]);
+                    if (!m.watches().contains(w)) m.watches().add(w);
+                    m.syncWatches();
+                    line("watching " + t[1]);
+                }
+                case "unwatch" -> {
+                    if (t.length == 1) m.watches().clear();
+                    else if (!m.watches().remove(watchFor(t[1]))) line("not watching that");
+                    m.syncWatches();
+                }
+                case "stack" -> {
+                    for (DebugView.StackEntry e : stack(t.length > 1 ? Integer.parseInt(t[1]) : 8)) {
+                        line(String.format("%s%s  %04x  %s", e.address() == m.cpu().register(1) ? "> " : "  ", addr(e.address()), e.value(), e.name()));
+                    }
                 }
                 case "n", "next" -> { stepOver(); status(); }
                 case "f", "finish" -> { finish(); status(); }
@@ -186,13 +220,46 @@ public final class Debugger {
     }
 
     private void input(byte[] data) {
+        m.syncWatches();
         m.provideInput(data);
+        if (m.watchTriggered()) {           // the input itself landed on something being watched
+            line(m.watchMessage());
+            status();
+            return;
+        }
         resume();
     }
 
     private void resume() {
-        if (m.run(runBudget) == Machine.Stop.BUDGET) line("still running (step limit reached): c to continue");
+        report(m.run(runBudget));
         status();
+    }
+
+    private void report(Machine.Stop stop) {
+        if (stop == Machine.Stop.BUDGET) line("still running (step limit reached): c to continue");
+        else if (stop == Machine.Stop.WATCHPOINT) line(m.watchMessage());
+    }
+
+    /** A register name watches that register; anything else is an address, watched as a 16-bit word. */
+    private Machine.Watch watchFor(String what) {
+        int register = m.cpu().registerNames().indexOf(what.toLowerCase(Locale.ROOT));
+        return register >= 0 ? new Machine.Watch(true, register, 0) : new Machine.Watch(false, value(what), 2);
+    }
+
+    /** The top {@code count} words of the stack, each named if it points into the program. */
+    private List<DebugView.StackEntry> stack(int count) {
+        List<DebugView.StackEntry> entries = new java.util.ArrayList<>();
+        int sp = m.cpu().register(1) & ~1, mask = m.bus().size() - 1;
+        // only values that point into the program get a name: constants and device addresses are not places in it
+        Integer first = labels.ceilingKey(m.architecture().ioBase() + 0x100);
+        int low = first == null ? 0 : first, high = first == null ? -1 : labels.lastKey();
+        for (int i = 0; i < count; i++) {
+            int a = (sp + 2 * i) & mask;
+            int value = m.bus().ram()[a] & 0xFF | (m.bus().ram()[(a + 1) & mask] & 0xFF) << 8;
+            String name = value >= low && value <= high ? where(value).replace(" <", "").replace(">", "").replace("+0x", "+") : "";
+            entries.add(new DebugView.StackEntry(a, value, name));
+        }
+        return entries;
     }
 
     private static final int FINISH_LIMIT = 200_000;
@@ -209,13 +276,14 @@ public final class Debugger {
         int after = pc + insn.length();
         boolean mine = m.breakpoints().add(after);
         m.step();
-        if (m.run(runBudget) == Machine.Stop.BUDGET) line("still running (step limit reached): c to continue");
+        report(m.run(runBudget));
         if (mine) m.breakpoints().remove(after);
     }
 
     /** Runs until the routine the machine is in returns, or a breakpoint is reached. */
     private void finish() {
         int depth = 0;
+        m.syncWatches();
         for (int steps = 0; m.state() == Machine.State.RUNNING; steps++) {
             if (steps == FINISH_LIMIT) {
                 line("no return yet (step limit reached)");
@@ -223,6 +291,10 @@ public final class Debugger {
             }
             Disassembler.Insn insn = disasm.decode(m.bus(), m.cpu().pc());
             m.step();
+            if (m.watchTriggered()) {
+                line(m.watchMessage());
+                return;
+            }
             if (disasm.isCall(insn)) depth++;
             else if (disasm.isReturn(insn) && depth-- == 0) return;
             if (m.breakpoints().contains(m.cpu().pc())) return;
@@ -264,7 +336,7 @@ public final class Debugger {
             default -> m.breakpoints().contains(pc) ? "at breakpoint" : "stopped";
         };
         return new DebugView(status, pc, cpu.registerNames(), registers, (cpu.registerBits() + 3) / 4, cpu.flags(),
-                code, base, memory, rsIn, rsOut);
+                code, base, memory, rsIn, rsOut, stack, stack(16));
     }
 
     private static final int CONTEXT_LINES = 4;

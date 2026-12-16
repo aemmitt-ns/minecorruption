@@ -1,5 +1,6 @@
 package minecorruption.core;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -239,6 +240,81 @@ class MachineTest {
         d.exec("c");
         assertEquals("finished", d.view(4, 1).status());
         assertEquals(15, d.view(4, 1).redstoneOut()[RedstonePort.BACK]);
+    }
+
+    @Test void debuggerStepsBackwards() {
+        Debugger d = new Debugger(door().mirror());
+        Machine m = d.machine();
+        assertTrue(d.exec("back").contains("nothing to undo"));
+        byte[] atStart = m.snapshot();
+        d.exec("s 3");                                  // set sp, call main (pushes a return address), sub sp
+        assertEquals(3, m.undoable());
+        d.exec("back");
+        d.exec("back 2");
+        assertArrayEquals(atStart, m.snapshot());
+
+        // across a whole run, including input being delivered and a device being written
+        d.exec("c");                                    // to the password prompt
+        byte[] atPrompt = m.snapshot();
+        int before = m.undoable();
+        d.exec("in hunter2");                           // runs to the end: signal on, cpu off
+        assertEquals(15, m.redstone().output(RedstonePort.BACK));
+        assertEquals(Machine.State.HALTED, m.state());
+        int ran = m.undoable() - before;
+        assertTrue(ran > 50, "steps recorded: " + ran);
+        d.exec("back 5");
+        assertEquals(Machine.State.RUNNING, m.state());
+        assertEquals(0, m.redstone().output(RedstonePort.BACK));       // the write to the redstone port is undone
+        d.exec("back " + (ran - 5));
+        assertEquals(Machine.State.WAITING_INPUT, m.state());           // even the typed input is taken back
+        assertArrayEquals(atPrompt, m.snapshot());      // memory, registers and devices exactly as at the prompt
+
+        // forwards again gives the same result
+        d.exec("in hunter2");
+        assertEquals(15, m.redstone().output(RedstonePort.BACK));
+        // history has a limit, and says so
+        d.exec("r");
+        assertEquals(0, m.undoable());
+        assertTrue(d.exec("back 3").contains("nothing to undo"));
+    }
+
+    @Test void watchpointsStopOnChanges() {
+        Debugger d = new Debugger(door().mirror());
+        Machine m = d.machine();
+        d.exec("c");
+        assertTrue(d.exec("watch r13").contains("watching r13"));
+        String out = d.exec("in hello");                // check loads the first character into r13
+        assertTrue(out.contains("r13 changed: 0000 -> 0068"), out);
+        assertTrue(d.exec("dis pc 1").contains("cmp.b"));
+        d.exec("unwatch r13");
+
+        // a memory word: the return address main will use, which the overflow overwrites
+        d.exec("r");
+        d.exec("c");
+        int returnSlot = 0x43fe;
+        d.exec("watch " + Integer.toHexString(returnSlot));
+        out = d.exec("in AAAAAAAAAAAAAAAAzz");
+        assertTrue(out.contains("43fe changed: 4408 -> 7a7a"), out);
+        assertEquals(Machine.State.RUNNING, m.state());                 // stopped the moment the input landed on it
+        assertTrue(d.exec("unwatch 1234").contains("not watching"));
+        d.exec("unwatch");
+        assertTrue(m.watches().isEmpty());
+    }
+
+    @Test void stackListingNamesReturnAddresses() {
+        Debugger d = new Debugger(door().mirror());
+        d.exec("b check");
+        d.exec("c");
+        d.exec("in hello");
+        String out = d.exec("stack 4");
+        assertTrue(out.lines().findFirst().orElseThrow().matches("> 43ec  [0-9a-f]{4}  main\\+[0-9a-f]+"), out);
+        DebugView v = DebugView.decode(d.view(8, 2).encode());
+        assertEquals(0x43ec, v.stackPointer());
+        assertEquals(16, v.stack().size());
+        assertTrue(v.stack().get(0).name().startsWith("main+"));
+        assertEquals("", v.stack().get(1).name());                       // "he": part of what was typed, not an address
+        assertTrue(v.stack().stream().noneMatch(e -> e.value() < 0x200 && !e.name().isEmpty()), "small numbers are not addresses: " + v.stack());
+        assertTrue(v.stack().stream().anyMatch(e -> e.address() == 0x43fe && e.name().equals("again+4")), v.stack().toString());
     }
 
     @Test void inputEscapes() {

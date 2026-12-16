@@ -11,6 +11,13 @@ public final class Bus {
         void checkExecute(int address);
     }
 
+    /** Told about every change, so that it can be undone. */
+    interface Journal {
+        void ramWrite(int address, int oldValue);
+
+        void deviceWrite();
+    }
+
     private record Mapping(int base, int end, Device device) {}
 
     private final byte[] ram;
@@ -18,6 +25,7 @@ public final class Bus {
     private Mapping[] mappings = new Mapping[0];
     private int ioLo = Integer.MAX_VALUE, ioHi = -1;
     private Guard guard;
+    private Journal journal;
 
     public Bus(int addressBits) {
         ram = new byte[1 << addressBits];
@@ -50,12 +58,14 @@ public final class Bus {
         if (addr >= ioLo && addr <= ioHi) {
             for (Mapping m : mappings) {
                 if (addr >= m.base && addr < m.end) {
+                    if (journal != null) journal.deviceWrite();
                     m.device.write(addr - m.base, value & 0xFF);
                     return;
                 }
             }
         }
         if (guard != null) guard.checkWrite(addr);
+        if (journal != null) journal.ramWrite(addr, ram[addr]);
         ram[addr] = (byte) value;
     }
 
@@ -68,6 +78,10 @@ public final class Bus {
         } finally {
             guard = saved;
         }
+    }
+
+    void setJournal(Journal journal) {
+        this.journal = journal;
     }
 
     public void setGuard(Guard guard) {

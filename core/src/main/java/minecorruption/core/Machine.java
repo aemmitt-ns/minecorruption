@@ -13,7 +13,10 @@ import java.util.TreeSet;
 public final class Machine {
     public enum State { RUNNING, WAITING_INPUT, HALTED, FAULTED }
 
-    public enum Stop { BUDGET, BREAKPOINT, WAITING_INPUT, HALTED, FAULTED }
+    public enum Stop { BUDGET, BREAKPOINT, WATCHPOINT, WAITING_INPUT, HALTED, FAULTED }
+
+    /** Something to stop on when it changes: a register, or {@code length} bytes of memory. */
+    public record Watch(boolean register, int target, int length) {}
 
     private static final int MAGIC = 0x4D434F52, VERSION = 2;   // "MCOR"
 
@@ -31,6 +34,10 @@ public final class Machine {
     private String faultMessage;
     private boolean resumingFromBreakpoint;
     private long steps;
+    private History history;                              // only debugger copies keep one
+    private final java.util.List<Watch> watches = new java.util.ArrayList<>();
+    private long[] watched = new long[0];                 // each watch's value when last looked at
+    private String watchMessage;
 
     public Machine(Architecture arch, Firmware firmware) {
         this.arch = arch;
@@ -61,6 +68,81 @@ public final class Machine {
         faultMessage = null;
         resumingFromBreakpoint = false;
         steps = 0;
+        if (history != null) history.clear();
+    }
+
+    // ---- stepping backwards --------------------------------------------------
+
+    /** Starts remembering steps so they can be undone. Costs a little on every step, so only debugger copies do it. */
+    public void enableHistory() {
+        if (history == null) {
+            history = new History(this);
+            bus.setJournal(history);
+        }
+    }
+
+    /** How many steps can be undone right now. */
+    public int undoable() {
+        return history == null ? 0 : history.depth();
+    }
+
+    /**
+     * Undoes the most recent step (or delivery of input). Registers, memory and device
+     * state go back; text already printed and random numbers already drawn do not.
+     */
+    public boolean stepBack() {
+        if (history == null || !history.undo()) return false;
+        resumingFromBreakpoint = false;
+        return true;
+    }
+
+    void rewind(State state, String faultMessage, long steps) {
+        this.state = state;
+        this.faultMessage = faultMessage;
+        this.steps = steps;
+    }
+
+    // ---- watchpoints ---------------------------------------------------------
+
+    public java.util.List<Watch> watches() {
+        return watches;
+    }
+
+    /** Why the last run stopped at a watchpoint: what changed, from what, to what. */
+    public String watchMessage() {
+        return watchMessage;
+    }
+
+    private long watchedValue(Watch w) {
+        if (w.register()) return cpu.register(w.target());
+        long v = 0;
+        for (int i = w.length() - 1; i >= 0; i--) v = v << 8 | (bus.ram()[(w.target() + i) & (bus.size() - 1)] & 0xFF);
+        return v;
+    }
+
+    /** Notes every watch's current value, so that only changes from now on count. */
+    public void syncWatches() {
+        watched = new long[watches.size()];
+        for (int i = 0; i < watched.length; i++) watched[i] = watchedValue(watches.get(i));
+    }
+
+    /** True if a watched value has changed since it was last looked at; {@link #watchMessage()} says which. */
+    public boolean watchTriggered() {
+        if (watched.length != watches.size()) syncWatches();
+        boolean hit = false;
+        for (int i = 0; i < watched.length; i++) {
+            Watch w = watches.get(i);
+            long now = watchedValue(w);
+            if (now == watched[i]) continue;
+            if (!hit) {
+                String name = w.register() ? cpu.registerNames().get(w.target()) : String.format("%04x", w.target());
+                int digits = w.register() ? (cpu.registerBits() + 3) / 4 : w.length() * 2;
+                watchMessage = String.format("%s changed: %0" + digits + "x -> %0" + digits + "x", name, watched[i], now);
+            }
+            watched[i] = now;
+            hit = true;
+        }
+        return hit;
     }
 
     public void setHost(Host host) {
@@ -70,6 +152,7 @@ public final class Machine {
 
     /** Runs up to {@code budget} instructions, stopping early at a breakpoint or when the machine can't go on. */
     public Stop run(int budget) {
+        if (!watches.isEmpty()) syncWatches();
         while (true) {
             switch (state) {
                 case WAITING_INPUT -> { return Stop.WAITING_INPUT; }
@@ -83,6 +166,7 @@ public final class Machine {
                 return Stop.BREAKPOINT;
             }
             step();
+            if (!watches.isEmpty() && watchTriggered()) return Stop.WATCHPOINT;
         }
     }
 
@@ -90,16 +174,17 @@ public final class Machine {
     public void step() {
         if (state != State.RUNNING) return;
         resumingFromBreakpoint = false;
+        if (history != null) history.begin();
         try {
             cpu.step();
             steps++;
+            if (cpu.halted()) state = State.HALTED;
+            else if (console.waiting()) state = State.WAITING_INPUT;
         } catch (CpuFault f) {
             state = State.FAULTED;
             faultMessage = f.getMessage();
-            return;
         }
-        if (cpu.halted()) state = State.HALTED;
-        else if (console.waiting()) state = State.WAITING_INPUT;
+        if (history != null) history.end();
     }
 
     /** Answers a pending console read. See {@link Console} for exactly what gets written. */
@@ -107,6 +192,11 @@ public final class Machine {
         if (state != State.WAITING_INPUT) throw new IllegalStateException("machine is not waiting for input");
         int max = console.maxLength(), addr = console.bufferAddress();
         int n = Math.min(max, data.length);
+        if (history != null) {
+            if (n + 1 > History.WRITES) history.clear();     // too much to remember: undo stops here
+            history.begin();
+            history.deviceWrite();
+        }
         console.complete(n);
         state = State.RUNNING;
         try {
@@ -116,6 +206,7 @@ public final class Machine {
             state = State.FAULTED;
             faultMessage = f.getMessage();
         }
+        if (history != null) history.end();
     }
 
     /** Complete machine state, for saving with the block and for {@link #mirror()}. Breakpoints are not included. */
@@ -161,6 +252,7 @@ public final class Machine {
             mpu.load(in);
             in.readFully(bus.ram());
             resumingFromBreakpoint = false;
+            if (history != null) history.clear();
         } catch (IOException e) {
             throw new IllegalArgumentException("truncated snapshot", e);
         }

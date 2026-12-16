@@ -31,8 +31,10 @@ Type `help` at the prompt.
   F2 and F3 make the text smaller and larger.
 - Right-click it holding the debugger for a debugger on a private copy of the machine.
   Nothing done there reaches the real block.
-  With enough room it shows panes: code around the current instruction, registers, memory
-  and the redstone ports, with whatever changed on the last step highlighted. F5 runs, F7
+  With enough room it shows panes: code around the current instruction, registers, memory,
+  redstone and the stack (with return addresses named), and whatever changed on the last
+  step highlighted. F4 steps backwards; `watch` stops the program when a register or memory
+  word changes. F5 runs, F7
   steps, F8 steps over a call, F9 runs to the end of the routine, Enter alone repeats the
   last command, and clicking a line of code toggles a breakpoint. The mouse wheel scrolls
   whichever pane it is over: code, memory or the console. On a small window it is a

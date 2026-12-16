@@ -171,7 +171,7 @@ public final class TerminalScreen extends Screen {
             int statusX = x0 + PAD + font.width(title) + 12;
             g.text(font, view.status(), statusX, y0 + 2, view.status().startsWith("fault") ? ALERT : TEXT, false);
         }
-        String hint = scroll > 0 ? "[scrolled: PgDn]" : panes ? "[F5 run  F6 panes  F7 step  F8 over  F9 out  Enter repeats]"
+        String hint = scroll > 0 ? "[scrolled: PgDn]" : panes ? "[F4 back  F5 run  F6 panes  F7 step  F8 over  F9 out]"
                 : debugger && panesHidden ? "[F6 shows the panes]" : "[F2/F3 text size  Esc closes]";
         g.text(font, hint, x1 - PAD - font.width(hint), y0 + 2, DIM, false);
 
@@ -199,6 +199,19 @@ public final class TerminalScreen extends Screen {
     // ---- debugger panes -----------------------------------------------------
 
     private static final int SIDE_COLS = 22, MIN_PANE_COLS = 88, MIN_PANE_ROWS = 18;
+
+    private static String clip(String s, int width) {
+        return s.length() > width ? s.substring(0, width) : s;
+    }
+
+    /** The faces carrying a signal, as "back 15 top 3", or "-" if none are. */
+    private static String ports(int[] levels) {
+        StringBuilder out = new StringBuilder();
+        for (int f = 0; f < levels.length; f++) {
+            if (levels[f] > 0) out.append(out.length() > 0 ? " " : "").append(RedstonePort.FACES.get(f)).append(' ').append(levels[f]);
+        }
+        return out.length() == 0 ? "-" : out.toString();
+    }
 
     /** Panes need room; on a small window the debugger is a plain terminal, which still does everything. */
     private boolean panes() {
@@ -281,13 +294,22 @@ public final class TerminalScreen extends Screen {
             row(g, ascii.toString(), gx + 48 * CELL_W, y, DIM);
         }
 
-        // redstone ports
-        row(g, "redstone", sideX, gy + memTop * CELL_H, DIM);
-        for (int f = 0; f < 6 && f < memRows; f++) {
-            int out = view.redstoneOut()[f];
-            boolean changed = previous != null && previous.redstoneOut()[f] != out;
-            String s = String.format("%-6s in %2d out %2d", RedstonePort.FACES.get(f), view.redstoneIn()[f], out);
-            row(g, s, sideX, gy + (memTop + 1 + f) * CELL_H, changed ? CHANGED : out > 0 ? INPUT : TEXT);
+        // redstone: one line each for signals going out and coming in, naming only the faces in use
+        int sideRow = 2 + (n + 1) / 2;
+        boolean outChanged = previous != null && !java.util.Arrays.equals(previous.redstoneOut(), view.redstoneOut());
+        row(g, clip("rs out " + ports(view.redstoneOut()), SIDE_COLS), sideX, gy + sideRow * CELL_H,
+                outChanged ? CHANGED : java.util.Arrays.stream(view.redstoneOut()).anyMatch(v -> v > 0) ? INPUT : TEXT);
+        row(g, clip("rs in  " + ports(view.redstoneIn()), SIDE_COLS), sideX, gy + (sideRow + 1) * CELL_H, TEXT);
+
+        // the stack, top first, down to where the console starts
+        int stackTop = sideRow + 3, stackRows = memTop + 1 + memRows - stackTop - 1;
+        row(g, "stack", sideX, gy + stackTop * CELL_H, DIM);
+        for (int i = 0; i < stackRows && i < view.stack().size(); i++) {
+            DebugView.StackEntry e = view.stack().get(i);
+            boolean changed = previous != null && previous.stack().stream()
+                    .anyMatch(old -> old.address() == e.address() && old.value() != e.value());
+            String s = String.format("%s%04x  %04x %s", e.address() == (view.stackPointer() & ~1) ? ">" : " ", e.address(), e.value(), e.name());
+            row(g, clip(s, SIDE_COLS), sideX, gy + (stackTop + 1 + i) * CELL_H, changed ? CHANGED : e.name().isEmpty() ? TEXT : NAME);
         }
 
         int consoleTop = memTop + 1 + memRows;
@@ -348,6 +370,7 @@ public final class TerminalScreen extends Screen {
             case InputConstants.KEY_DOWN -> recall(historyIndex + 1);
             case InputConstants.KEY_F2 -> { sizeNudge--; wrappedCols = -1; }
             case InputConstants.KEY_F3 -> { sizeNudge++; wrappedCols = -1; }
+            case InputConstants.KEY_F4 -> command("back");
             case InputConstants.KEY_F5 -> command("c");
             case InputConstants.KEY_F6 -> { if (debugger) panesHidden = !panesHidden; }
             case InputConstants.KEY_F7 -> command("s");

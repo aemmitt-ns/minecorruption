@@ -92,6 +92,13 @@ public class TerminalClientTest implements FabricClientGameTest {
         input.pressKey(InputConstants.KEY_RETURN); // Enter alone repeats it
         ctx.waitTicks(10);
         check(pc(ctx) == atCheck + 6, String.format("two steps from check (%04x) should reach %04x, at %04x", atCheck, atCheck + 6, pc(ctx)));
+        input.pressKey(InputConstants.KEY_F4);     // and one step back
+        ctx.waitTicks(10);
+        check(pc(ctx) == atCheck + 4, String.format("stepping back should return to %04x, at %04x", atCheck + 4, pc(ctx)));
+        input.pressKey(InputConstants.KEY_F7);
+        ctx.waitTicks(10);
+        check(ctx.computeOnClient(c -> ((TerminalScreen) c.gui.screen()).view().stack().get(0).name().startsWith("main+")),
+                "the top of the stack inside check should be named as a return address into main");
 
         // click a line of code to put a breakpoint on it
         int row = ctx.computeOnClient(c -> {

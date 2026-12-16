@@ -15,10 +15,14 @@ import java.util.List;
  * redstone ports. Plain data, so it can be sent to a client and drawn there.
  */
 public record DebugView(String status, int pc, List<String> registerNames, int[] registers, int registerDigits,
-        String flags, List<Line> code, int memoryBase, byte[] memory, int[] redstoneIn, int[] redstoneOut) {
+        String flags, List<Line> code, int memoryBase, byte[] memory, int[] redstoneIn, int[] redstoneOut,
+        int stackPointer, List<StackEntry> stack) {
 
     /** One line of disassembly. {@code label} is empty unless a name starts here. */
     public record Line(int address, String label, String bytes, String text, boolean breakpoint) {}
+
+    /** One word on the stack. {@code name} says where it points if it looks like an address in the program, else empty. */
+    public record StackEntry(int address, int value, String name) {}
 
     public byte[] encode() {
         try {
@@ -46,6 +50,13 @@ public record DebugView(String status, int pc, List<String> registerNames, int[]
             out.write(memory);
             for (int v : redstoneIn) out.writeByte(v);
             for (int v : redstoneOut) out.writeByte(v);
+            out.writeInt(stackPointer);
+            out.writeByte(stack.size());
+            for (StackEntry e : stack) {
+                out.writeInt(e.address);
+                out.writeInt(e.value);
+                out.writeUTF(e.name);
+            }
             return bytes.toByteArray();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -76,7 +87,10 @@ public record DebugView(String status, int pc, List<String> registerNames, int[]
             int[] rsIn = new int[6], rsOut = new int[6];
             for (int f = 0; f < 6; f++) rsIn[f] = in.readUnsignedByte();
             for (int f = 0; f < 6; f++) rsOut[f] = in.readUnsignedByte();
-            return new DebugView(status, pc, names, registers, digits, flags, code, base, memory, rsIn, rsOut);
+            int stackPointer = in.readInt();
+            List<StackEntry> stack = new ArrayList<>();
+            for (int i = 0, n = in.readUnsignedByte(); i < n; i++) stack.add(new StackEntry(in.readInt(), in.readInt(), in.readUTF()));
+            return new DebugView(status, pc, names, registers, digits, flags, code, base, memory, rsIn, rsOut, stackPointer, stack);
         } catch (IOException e) {
             throw new IllegalArgumentException("truncated debugger view", e);
         }
