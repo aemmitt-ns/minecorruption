@@ -1,5 +1,0 @@
-//give @s minecorruption:computer
-/give @s minecorruption:computer
-/give @s minecorruption:debugger
-/minecorruption list
-/minecorruption flash 34 63 40 minecorruption:door
