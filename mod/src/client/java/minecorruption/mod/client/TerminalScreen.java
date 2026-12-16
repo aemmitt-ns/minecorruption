@@ -261,7 +261,7 @@ public final class TerminalScreen extends Screen {
         row(g, "flags " + view.flags(), sideX, gy + (1 + (n + 1) / 2) * CELL_H, TEXT);
 
         // memory, with the bytes the stack pointer points at marked
-        int memTop = 1 + codeRows;
+        int memTop = 2 + codeRows;       // a blank row separates the code from the memory heading
         int base = view.memoryBase(), stack = view.registers().length > 1 ? view.registers()[1] : -1;
         boolean comparable = previous != null && previous.memoryBase() == base && previous.memory().length == view.memory().length;
         row(g, String.format("memory at %04x   (mem <addr> to move, mem to follow sp)", base), gx, gy + memTop * CELL_H, DIM);
@@ -424,7 +424,7 @@ public final class TerminalScreen extends Screen {
 
     /** Rows of console output on screen: everything under the panes, less the input line. */
     private int consoleRows() {
-        int taken = panes() ? 1 + codeRows() + 1 + memoryRows() + 1 : 0;
+        int taken = panes() ? 1 + codeRows() + 1 + 1 + memoryRows() + 1 : 0;
         return rows() - taken - 1;
     }
 
@@ -438,7 +438,7 @@ public final class TerminalScreen extends Screen {
         if (panes()) {
             float scale = scale();
             int gridX = (int) (x / scale) - left() - PAD, gridY = (int) (y / scale) - top() - TITLE_H - PAD;
-            int row = Math.floorDiv(gridY, CELL_H), memTop = 1 + codeRows();
+            int row = Math.floorDiv(gridY, CELL_H), memTop = 2 + codeRows();
             boolean leftSide = gridX >= 0 && gridX < (cols() - SIDE_COLS - 2) * CELL_W;
             if (leftSide && row >= 0 && row < memTop) {
                 ClientPlayNetworking.send(new Net.Input(pos, true, "@scroll " + -notches));
