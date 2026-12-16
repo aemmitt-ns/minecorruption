@@ -28,7 +28,6 @@ Type `help` at the prompt.
 
 - **Lock Computer** block and **Debugger** item, both in the creative Redstone tab.
 - Right-click the computer for its terminal. Type a line and press Enter; `\xNN` enters a raw byte.
-  F2 and F3 make the text smaller and larger.
 - Right-click it holding the debugger for a debugger on a private copy of the machine.
   Nothing done there reaches the real block.
   With enough room it shows panes: code around the current instruction, registers, memory,
