@@ -32,7 +32,13 @@ public final class TerminalScreen extends Screen {
     private final boolean debugger;
     private final StringBuilder buffer = new StringBuilder();
     private final StringBuilder input = new StringBuilder();
-    private final List<String> history = new ArrayList<>();
+    // Histories outlive the screen, so closing a terminal (or the lock rebooting) doesn't lose them.
+    // Answers given in the debugger with "in" are also remembered for the real terminal: work
+    // an input out on the copy, then walk up to the real lock and press Up, Enter.
+    private static final int HISTORY_LIMIT = 200;
+    private static final List<String> TERMINAL_HISTORY = new ArrayList<>(), DEBUGGER_HISTORY = new ArrayList<>();
+
+    private final List<String> history;
     private int historyIndex;
     private int scroll;                      // lines scrolled back from the bottom
     private List<String> wrapped = List.of();
@@ -45,6 +51,8 @@ public final class TerminalScreen extends Screen {
         super(Component.literal(title));
         this.pos = pos;
         this.debugger = debugger;
+        history = debugger ? DEBUGGER_HISTORY : TERMINAL_HISTORY;
+        historyIndex = history.size();
         buffer.append(text);
     }
 
@@ -317,7 +325,8 @@ public final class TerminalScreen extends Screen {
                 input.setLength(0);
                 if (debugger && line.isEmpty()) line = lastCommand;      // Enter alone repeats, handy for stepping
                 if (debugger) lastCommand = line;
-                if (!line.isEmpty() && (history.isEmpty() || !history.get(history.size() - 1).equals(line))) history.add(line);
+                remember(history, line);
+                if (debugger) rememberAnswer(line);
                 historyIndex = history.size();
                 scroll = 0;
                 ClientPlayNetworking.send(new Net.Input(pos, debugger, line));
@@ -364,6 +373,31 @@ public final class TerminalScreen extends Screen {
             }
         }
         return super.mouseClicked(event, doubleClick);
+    }
+
+    private static void remember(List<String> history, String line) {
+        if (line.isEmpty()) return;
+        history.remove(line);               // a repeated line moves to the end, once
+        history.add(line);
+        if (history.size() > HISTORY_LIMIT) history.remove(0);
+    }
+
+    /** Keeps the text of a debugger "in" or "inhex" command as something the real terminal can recall. */
+    private static void rememberAnswer(String command) {
+        if (command.startsWith("in ")) {
+            remember(TERMINAL_HISTORY, command.substring(3));
+        } else if (command.startsWith("inhex ")) {
+            String hex = command.substring(6).replaceAll("\\s+", "");
+            if (hex.length() % 2 != 0 || !hex.matches("[0-9a-fA-F]*")) return;
+            StringBuilder text = new StringBuilder();
+            for (int i = 0; i < hex.length(); i += 2) text.append("\\x").append(hex, i, i + 2);
+            remember(TERMINAL_HISTORY, text.toString());
+        }
+    }
+
+    /** What is on the input line. */
+    public String typed() {
+        return input.toString();
     }
 
     private void recall(int index) {

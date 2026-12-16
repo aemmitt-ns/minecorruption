@@ -35,6 +35,9 @@ Type `help` at the prompt.
   steps, F8 steps over a call, F9 runs to the end of the routine, Enter alone repeats the
   last command, and clicking a line of code toggles a breakpoint. On a small window it is a
   plain terminal with the same commands (`help` lists them).
+- Up and Down recall earlier lines, and the history survives closing the terminal (until you
+  quit the game). Answers you try in the debugger with `in` or `inhex` are added to the real
+  terminal's history, so once an input works on the copy it is Up, Enter at the real lock.
 - Every face reads and emits redstone. Faces are relative to the screen: front, back,
   left and right (as you look at the screen), top, bottom.
 - The CPU runs 2,000 instructions per game tick. Machine state is saved with the world.

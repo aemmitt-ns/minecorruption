@@ -116,6 +116,7 @@ public class TerminalClientTest implements FabricClientGameTest {
         type(ctx, "in x");
         type(ctx, "io");
         ctx.takeScreenshot("5-debugger");
+        type(ctx, "inhex 41 42 43");                // nothing is waiting for it, but it is remembered
         Machine.State live = server.computeOnServer(s -> computer(s, COMPUTER).machine().state());
         check(live == Machine.State.WAITING_INPUT, "the real machine should be untouched by the debugger, state=" + live);
         check(signal(server) == 0, "the debugger works on a copy: the real door must stay shut");
@@ -130,6 +131,15 @@ public class TerminalClientTest implements FabricClientGameTest {
         ctx.waitTicks(2);
         input.pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
         ctx.waitForScreen(TerminalScreen.class);
+        // answers tried in the debugger are waiting in the real terminal's history, newest first
+        input.pressKey(InputConstants.KEY_UP);
+        ctx.waitTicks(2);
+        check("\\x41\\x42\\x43".equals(typed(ctx)), "Up should recall the debugger's inhex answer, got: " + typed(ctx));
+        input.pressKey(InputConstants.KEY_UP);
+        ctx.waitTicks(2);
+        check("x".equals(typed(ctx)), "a second Up should recall the debugger's earlier answer, got: " + typed(ctx));
+        input.pressKey(InputConstants.KEY_RETURN);      // a wrong password; the lock asks again
+        ctx.waitTicks(15);
         type(ctx, String.format("AAAAAAAAAAAAAAAA\\x%02x\\x%02x", unlock & 0xff, unlock >> 8));
         check(signal(server) == 15, "overflow should open the door, signal=" + signal(server));
         ctx.takeScreenshot("6-terminal-exploited");
@@ -209,6 +219,10 @@ public class TerminalClientTest implements FabricClientGameTest {
                 throw new AssertionError(e);
             }
         });
+    }
+
+    private static String typed(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(c -> ((TerminalScreen) c.gui.screen()).typed());
     }
 
     private static int pc(ClientGameTestContext ctx) {
