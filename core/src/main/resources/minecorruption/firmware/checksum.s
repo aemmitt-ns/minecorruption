@@ -48,7 +48,7 @@ gets:   mov   r15, &CON_BUF
 
 ask:    .asciz "Enter the four-character code."
 nope:   .asciz "That does not add up."
-yes:    .asciz "Correct. Door open."
+yes:    .asciz "Correct. Signal on."
 
         .org  0xfffe
         .word start

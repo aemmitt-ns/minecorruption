@@ -1,8 +1,10 @@
 package minecorruption.mod;
 
+import java.util.Locale;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -18,6 +20,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.phys.BlockHitResult;
@@ -30,13 +33,26 @@ public final class ComputerBlock extends Block implements EntityBlock {
     /** The way the screen faces. */
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
 
+    /** What the screen shows. */
+    public enum Screen implements StringRepresentable {
+        IDLE, PROMPT, FAULT;
+
+        @Override public String getSerializedName() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    public static final EnumProperty<Screen> SCREEN = EnumProperty.create("screen", Screen.class);
+    /** True while any face is emitting a redstone signal: lights the indicator and makes the block glow. */
+    public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
+
     public ComputerBlock(Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(SCREEN, Screen.IDLE).setValue(POWERED, false));
     }
 
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING);
+        builder.add(FACING, SCREEN, POWERED);
     }
 
     @Override public BlockState getStateForPlacement(BlockPlaceContext context) {

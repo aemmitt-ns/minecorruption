@@ -43,7 +43,12 @@ Type `help` at the prompt.
   left and right (as you look at the screen), top, bottom.
 - The CPU runs 2,000 instructions per game tick. Machine state is saved with the world.
 - Firmware comes from datapacks: `data/<namespace>/minecorruption/firmware/<arch>/<name>.s`
-  (assembly) or `.hex` (Intel HEX) becomes `<namespace>:<name>`. New blocks run `minecorruption:door`.
+  (assembly) or `.hex` (Intel HEX) becomes `<namespace>:<name>`. New blocks run `minecorruption:tutorial`.
+- A level can come with hints: a `<name>.hints` file beside the firmware, hints separated by lines
+  of `---`. The debugger's `hint` command gives them out one at a time.
+- The block shows what it is doing: its screen has a prompt while it waits for input and a red
+  cross if the program crashed, and a red light on the front (and a soft glow) is on while any
+  face emits a signal. It clicks when the signal changes, whatever that signal is wired to.
 - `/minecorruption list`, `flash <pos> <firmware>`, `secret <pos> <password>`, `reboot <pos>`
   (needs the same permission as `/setblock`).
 
@@ -51,6 +56,7 @@ Type `help` at the prompt.
 
 | Firmware   | What it teaches                                                        |
 |------------|------------------------------------------------------------------------|
+| `tutorial` | the whole loop, guided: `hint` in the debugger walks through finding the password |
 | `door`     | finding a password in memory; what happens when input outruns its buffer |
 | `switches` | reading code that reads redstone: set three levers, no typing          |
 | `checksum` | arithmetic on input: any four characters with the right total          |

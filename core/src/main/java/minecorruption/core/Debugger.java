@@ -33,6 +33,7 @@ public final class Debugger {
             io                   show the redstone ports
             rsin <face> <0-f>    pretend a redstone signal arrives at a face
             reset                power-cycle the machine
+            hint [n]             the next hint for this level, or hint number n
             help asm             a short guide to reading the assembly
             numbers are hex; program names and registers work as addresses
             """;
@@ -43,6 +44,7 @@ public final class Debugger {
     private final int addrDigits;
     private final StringBuilder out = new StringBuilder();
     private int runBudget = 5_000_000;
+    private int nextHint;
     private Integer memoryBase;          // null: the memory pane follows the stack pointer
 
     public Debugger(Machine machine) {
@@ -111,6 +113,19 @@ public final class Debugger {
                     io();
                 }
                 case "reset" -> { m.reset(); status(); }
+                case "hint", "hints" -> {
+                    List<String> hints = m.firmware().hints();
+                    if (t.length > 1) nextHint = Integer.parseInt(t[1]) - 1;
+                    if (hints.isEmpty()) {
+                        line("this level has no hints. help asm explains the assembly.");
+                    } else if (nextHint < 0 || nextHint >= hints.size()) {
+                        line("no more hints: there are " + hints.size() + ". hint 1 starts again.");
+                        nextHint = hints.size();
+                    } else {
+                        line("hint " + (nextHint + 1) + " of " + hints.size() + ":");
+                        line(hints.get(nextHint++));
+                    }
+                }
                 case "help", "?" -> {
                     if (t.length > 1 && t[1].equalsIgnoreCase("asm")) {
                         String guide = m.architecture().assemblyGuide();

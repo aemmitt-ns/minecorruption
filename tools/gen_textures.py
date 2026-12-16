@@ -20,6 +20,7 @@ def png(path, rows):
 
 
 def art(picture, palette):
+    assert len(picture) == 16 and all(len(line) == 16 for line in picture), "textures are 16x16"
     return [[palette[c] for c in line] for line in picture]
 
 
@@ -35,24 +36,57 @@ CASE = {
     ".": (0, 0, 0, 0),
 }
 
-png(OUT / "block/computer_front.png", art([
-    "++++++++++++++++",
-    "+##############-",
-    "+#------------#-",
-    "+#-kkkkkkkkkk-#-",
-    "+#-kgkkkkkkkk-#-",
-    "+#-kkgkkkkkkk-#-",
-    "+#-kgkkgggkkk-#-",
-    "+#-kkkkkkkkkk-#-",
-    "+#-kddddkddkk-#-",
-    "+#-kkkkkkkkkk-#-",
-    "+#-kdddkkkkkk-#-",
-    "+#-kkkkkkkkkk-#-",
-    "+#------------#-",
-    "+##########r#g#-",
-    "+##############-",
-    "----------------",
-], CASE))
+CASE.update({
+    "R": (255, 70, 50, 255),   # signal light, on
+    "x": (70, 22, 20, 255),    # signal light, off
+    "e": (235, 80, 70, 255),   # fault text
+    "f": (120, 35, 32, 255),   # dim fault text
+})
+
+# What the screen shows (10 wide, 9 tall), one picture per state.
+SCREENS = {
+    "idle": [
+        "kkkkkkkkkk",
+        "kddddkddkk",
+        "kkkkkkkkkk",
+        "kdddkkkkkk",
+        "kkkkkkkkkk",
+        "kddkddddkk",
+        "kkkkkkkkkk",
+        "kkkkkkkkkk",
+        "kkkkkkkkkk",
+    ],
+    "prompt": [
+        "kkkkkkkkkk",
+        "kddddkddkk",
+        "kkkkkkkkkk",
+        "kdddkkkkkk",
+        "kkkkkkkkkk",
+        "kgkkkkkkkk",
+        "kkgkgggkkk",
+        "kgkkkkkkkk",
+        "kkkkkkkkkk",
+    ],
+    "fault": [
+        "kkkkkkkkkk",
+        "kekkkkkkek",
+        "kkekkkkekk",
+        "kkkekkekkk",
+        "kkkkeekkkk",
+        "kkkekkekkk",
+        "kkekkkkekk",
+        "kekkkkkkek",
+        "kkkkkkkkkk",
+    ],
+}
+
+# The front: bezel, screen, and at the bottom a signal light that is red while the block emits redstone.
+for screen, picture in SCREENS.items():
+    for powered, light in (("off", "x"), ("on", "R")):
+        rows = ["++++++++++++++++", "+##############-", "+#------------#-"]
+        rows += ["+#-" + line + "-#-" for line in picture]
+        rows += ["+#------------#-", "+#" + light + light + "#########g#-", "+##############-", "----------------"]
+        png(OUT / f"block/computer_front_{screen}_{powered}.png", art(rows, CASE))
 
 png(OUT / "block/computer_side.png", art([
     "++++++++++++++++",
@@ -111,4 +145,27 @@ png(OUT / "item/debugger.png", art([
     ".......r........",
     "................",
 ], CASE))
-print("wrote textures to", OUT)
+
+# One model per look, and a blockstate file choosing between them.
+import json
+
+ASSETS = OUT.parent
+variants = {}
+for screen in SCREENS:
+    for powered in ("off", "on"):
+        name = f"computer_{screen}_{powered}"
+        (ASSETS / "models/block" / f"{name}.json").write_text(json.dumps({
+            "parent": "minecraft:block/orientable",
+            "textures": {
+                "top": "minecorruption:block/computer_top",
+                "front": f"minecorruption:block/computer_front_{screen}_{powered}",
+                "side": "minecorruption:block/computer_side",
+            },
+        }, indent=2) + "\n")
+        for facing, turn in (("north", 0), ("east", 90), ("south", 180), ("west", 270)):
+            variant = {"model": f"minecorruption:block/{name}"}
+            if turn:
+                variant["y"] = turn
+            variants[f"facing={facing},powered={'true' if powered == 'on' else 'false'},screen={screen}"] = variant
+(ASSETS / "blockstates/computer.json").write_text(json.dumps({"variants": variants}, indent=2) + "\n")
+print("wrote textures, models and blockstates under", ASSETS)

@@ -85,7 +85,7 @@ gets:   mov   r15, &CON_BUF
 digits: .ascii "0123456789abcdef"
 ask:    .asciz "Challenge: "
 nope:   .asciz "Wrong answer."
-yes:    .asciz "Correct. Door open."
+yes:    .asciz "Correct. Signal on."
 
         .org  0xfffe
         .word start

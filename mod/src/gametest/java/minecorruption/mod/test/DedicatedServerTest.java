@@ -31,6 +31,7 @@ public class DedicatedServerTest implements FabricClientGameTest {
             ctx.waitTicks(20);
             server.runCommand("fill 996 199 -3 1004 199 7 minecraft:smooth_stone");
             server.runCommand("setblock 1000 200 3 minecorruption:computer[facing=north]");
+            server.runCommand("minecorruption flash 1000 200 3 minecorruption:door");
             server.runCommand("setblock 1000 200 4 minecraft:redstone_lamp");
             server.runCommand("tp @p 1000.5 200 0.5 0 10");
             server.runCommand("time set noon");

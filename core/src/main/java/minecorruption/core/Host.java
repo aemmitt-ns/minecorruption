@@ -2,7 +2,7 @@ package minecorruption.core;
 
 /**
  * What a machine is plugged into. The live block's host emits real redstone; a
- * debugger mirror's host only prints, which is what keeps the debugger from opening doors.
+ * debugger mirror's host only prints, which is what keeps the debugger from affecting the world.
  */
 public interface Host {
     void consoleOutput(int ch);

@@ -2,7 +2,7 @@
   "parent": "minecraft:block/orientable",
   "textures": {
     "top": "minecorruption:block/computer_top",
-    "front": "minecorruption:block/computer_front",
+    "front": "minecorruption:block/computer_front_fault_off",
     "side": "minecorruption:block/computer_side"
   }
 }

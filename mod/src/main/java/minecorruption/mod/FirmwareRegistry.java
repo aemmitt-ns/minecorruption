@@ -19,7 +19,8 @@ import net.minecraft.server.packs.resources.Resource;
 /**
  * Firmware from datapacks: {@code data/<namespace>/minecorruption/firmware/<arch>/<name>.s} (assembly)
  * or {@code .hex} (Intel HEX) becomes firmware {@code <namespace>:<name>}. A {@code .hex} file may have a
- * {@code .sym} file beside it (the output of {@code nm}) to give the debugger names.
+ * {@code .sym} file beside it (the output of {@code nm}) to give the debugger names. Any firmware may have a
+ * {@code .hints} file beside it: hints separated by lines of "---", given out by the debugger's hint command.
  */
 public final class FirmwareRegistry extends SimpleReloadListener<Map<Identifier, FirmwareRegistry.Entry>> {
     public record Entry(Architecture arch, Firmware firmware, int hash) {}
@@ -38,9 +39,9 @@ public final class FirmwareRegistry extends SimpleReloadListener<Map<Identifier,
     @Override protected Map<Identifier, Entry> prepare(PreparableReloadListener.SharedState state) {
         Map<Identifier, Entry> found = new TreeMap<>();
         Map<Identifier, Resource> files = state.resourceManager().listResources(ROOT,
-                id -> id.getPath().endsWith(".s") || id.getPath().endsWith(".hex") || id.getPath().endsWith(".sym"));
+                id -> id.getPath().matches(".*\\.(s|hex|sym|hints)"));
         for (Map.Entry<Identifier, Resource> file : files.entrySet()) {
-            if (file.getKey().getPath().endsWith(".sym")) continue;
+            if (file.getKey().getPath().endsWith(".sym") || file.getKey().getPath().endsWith(".hints")) continue;
             // path is minecorruption/firmware/<arch>/<name>.<ext>
             String[] parts = file.getKey().getPath().substring(ROOT.length() + 1).split("/");
             if (parts.length != 2) {
@@ -63,6 +64,12 @@ public final class FirmwareRegistry extends SimpleReloadListener<Map<Identifier,
                     }
                 } else {
                     firmware = arch.assemble(text);
+                }
+                Resource hints = files.get(file.getKey().withPath(path -> path.substring(0, path.lastIndexOf('.')) + ".hints"));
+                if (hints != null) {
+                    try (InputStream h = hints.open()) {
+                        firmware = firmware.withHints(Firmware.parseHints(new String(h.readAllBytes(), StandardCharsets.UTF_8)));
+                    }
                 }
                 Identifier id = Identifier.fromNamespaceAndPath(file.getKey().getNamespace(), name);
                 found.put(id, new Entry(arch, firmware, Arrays.hashCode(bytes)));

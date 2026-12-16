@@ -1,4 +1,4 @@
-; switches.s -- no typing. The door (back face) follows three redstone inputs.
+; switches.s -- no typing. The signal out of the back face follows three redstone inputs.
 ; Read the code to work out which switches must be on and which off.
 
         .org  0x4400

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "top": "minecorruption:block/computer_top",
+    "front": "minecorruption:block/computer_front_fault_on",
+    "side": "minecorruption:block/computer_side"
+  }
+}

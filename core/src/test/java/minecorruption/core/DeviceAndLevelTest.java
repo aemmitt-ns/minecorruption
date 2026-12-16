@@ -114,6 +114,38 @@ class DeviceAndLevelTest {
         assertEquals(end - 0x4400, again.length);
     }
 
+    // ---- the tutorial -------------------------------------------------------
+
+    /** Follows the tutorial's hints literally, as a newcomer would, and ends with the door open. */
+    @Test void tutorialHintsLeadToThePassword() {
+        Firmware fw = ARCH.assemble(resource("tutorial.s")).withHints(Firmware.parseHints(resource("tutorial.hints")));
+        assertEquals(5, fw.hints().size());
+        Debugger d = new Debugger(new Machine(ARCH, fw).mirror());
+        d.exec("c");                                       // as it is when the debugger opens: at the prompt
+        assertTrue(d.exec("hint").startsWith("hint 1 of 5:"));
+        d.exec("b check");
+        assertTrue(d.exec("hint").contains("in hello"));
+        assertTrue(d.exec("in hello").contains("check:"));
+        assertTrue(d.exec("hint").contains("F7"));
+        d.exec("s");
+        assertEquals(d.machine().firmware().symbols().get("secret"), d.machine().cpu().register(14));
+        assertTrue(d.exec("hint").contains("read r14"));
+        String dump = d.exec("read r14");
+        String firstRow = dump.lines().findFirst().orElseThrow();          // "addr:  hex bytes...  text"
+        String shown = firstRow.substring(firstRow.length() - 16);
+        String password = shown.substring(0, shown.indexOf('.'));           // the text ends at the 0 byte
+        assertEquals("lapis-lazuli", password);
+        assertTrue(d.exec("hint").contains("reset"));
+        d.exec("reset");
+        d.exec("u check");
+        d.exec("c");
+        assertTrue(d.exec("in " + password).contains("[redstone back = 15]"));
+        assertTrue(d.exec("hint").contains("no more hints"));
+        assertTrue(d.exec("hint 1").startsWith("hint 1 of 5:"));
+
+        assertTrue(new Debugger(level("door").mirror()).exec("hint").contains("no hints"));
+    }
+
     // ---- devices ------------------------------------------------------------
 
     @Test void randomWordsAreRepeatableOnlyWithASeed() {
@@ -260,7 +292,7 @@ class DeviceAndLevelTest {
         assertEquals(0, door(m));
         type(m, "bpde");             // not the "obvious" answer, same total
         assertEquals(15, door(m));
-        assertTrue(text.toString().endsWith("Correct. Door open.\n"));
+        assertTrue(text.toString().endsWith("Correct. Signal on.\n"));
 
         m.reset();
         m.run(BIG);

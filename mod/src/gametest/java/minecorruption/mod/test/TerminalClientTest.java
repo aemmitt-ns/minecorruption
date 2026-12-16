@@ -3,6 +3,7 @@ package minecorruption.mod.test;
 import com.mojang.blaze3d.platform.InputConstants;
 import minecorruption.core.Machine;
 import minecorruption.core.RedstonePort;
+import minecorruption.mod.ComputerBlock;
 import minecorruption.mod.ComputerBlockEntity;
 import minecorruption.mod.FirmwareRegistry;
 import minecorruption.mod.Minecorruption;
@@ -34,6 +35,7 @@ public class TerminalClientTest implements FabricClientGameTest {
         server.runCommand("fill -4 199 -3 4 199 7 minecraft:smooth_stone");
         server.runCommand("tp @p 0.5 200 0.5 0 10");
         server.runCommand("setblock 0 200 3 minecorruption:computer[facing=north]");
+        server.runCommand("minecorruption flash 0 200 3 minecorruption:door");
         // a repeater takes the signal from the computer's back into a lamp, which lights its neighbours
         server.runCommand("setblock 0 200 4 minecraft:repeater[facing=north]");
         server.runCommand("setblock 0 200 5 minecraft:redstone_lamp");
@@ -43,7 +45,8 @@ public class TerminalClientTest implements FabricClientGameTest {
         server.runCommand("time set noon");
         ctx.waitTicks(40);
         world.getConnection().waitForChunksRender();
-        check(signal(server) == 0, "door should start closed");
+        check(signal(server) == 0, "the signal should start off");
+        check(look(server, COMPUTER).equals("prompt/false"), "a waiting computer should show its prompt, unlit: " + look(server, COMPUTER));
         ctx.takeScreenshot("1-world-locked");
 
         // the block's own terminal
@@ -64,6 +67,7 @@ public class TerminalClientTest implements FabricClientGameTest {
         ctx.waitTicks(10);
         check(!textInputEnabled(ctx), "text input should be switched off again when the terminal closes");
         check(lampLit(server), "lamp behind the computer should be lit");
+        check(look(server, COMPUTER).equals("idle/true"), "a finished computer emitting a signal should be idle and lit: " + look(server, COMPUTER));
         ctx.takeScreenshot("4-world-open");
 
         // reboot, then look at it in the debugger; the debugger must not open the door
@@ -154,6 +158,11 @@ public class TerminalClientTest implements FabricClientGameTest {
 
         // a second computer: redstone dust behind it, then a lamp; and a vault with a security module
         server.runCommand("setblock 3 200 3 minecorruption:computer[facing=north]");
+        ctx.waitTicks(5);
+        // a freshly placed computer runs the tutorial, which comes with hints for the debugger
+        int hints = server.computeOnServer(s -> computer(s, new BlockPos(3, 200, 3)).machine().firmware().hints().size());
+        check(hints == 5, "a new computer should run the tutorial with its 5 hints, found " + hints);
+        server.runCommand("minecorruption flash 3 200 3 minecorruption:door");
         server.runCommand("setblock 3 200 4 minecraft:redstone_wire");
         server.runCommand("setblock 3 200 5 minecraft:redstone_lamp");
         server.runCommand("setblock -3 200 3 minecorruption:computer[facing=north]");
@@ -183,6 +192,14 @@ public class TerminalClientTest implements FabricClientGameTest {
         Machine.State quiz = server.computeOnServer(s -> computer(s, dusty).machine().state());
         boolean named = server.computeOnServer(s -> computer(s, dusty).machine().firmware().symbols().containsKey("main"));
         check(quiz == Machine.State.WAITING_INPUT && named, "compiled quiz level: state=" + quiz + " symbols loaded=" + named);
+
+        // a crash shows on the block: overflow the door level's buffer with a bad return address
+        server.runCommand("minecorruption flash 3 200 3 minecorruption:door");
+        ctx.waitTicks(10);
+        server.runOnServer(s -> computer(s, dusty).machine().provideInput("AAAAAAAAAAAAAAAAAA".getBytes()));
+        ctx.waitTicks(10);
+        check(look(server, dusty).equals("fault/false"), "a crashed computer should show the fault screen: " + look(server, dusty));
+        ctx.takeScreenshot("7a-block-states");
 
         // leave the world and come back: the machine and its output are restored from disk
         world.close();
@@ -233,6 +250,14 @@ public class TerminalClientTest implements FabricClientGameTest {
 
     private static int pc(ClientGameTestContext ctx) {
         return ctx.computeOnClient(c -> ((TerminalScreen) c.gui.screen()).view().pc());
+    }
+
+    /** The block's visible state, as "screen/powered". */
+    private static String look(TestServerContext server, BlockPos pos) {
+        return server.computeOnServer(s -> {
+            var state = s.overworld().getBlockState(pos);
+            return state.getValue(ComputerBlock.SCREEN).getSerializedName() + "/" + state.getValue(ComputerBlock.POWERED);
+        });
     }
 
     private static ComputerBlockEntity computer(MinecraftServer server, BlockPos pos) {

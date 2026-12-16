@@ -15,6 +15,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
@@ -27,7 +29,7 @@ public final class ComputerBlockEntity extends BlockEntity {
     private static final int LOG_LIMIT = 8192;
     private static final double REACH_SQUARED = 8 * 8;
 
-    private Identifier firmwareId = Minecorruption.id("door");
+    private Identifier firmwareId = Minecorruption.id("tutorial");
     private String secret = "";           // the security module's password; never part of the machine's memory
     private Machine machine;
     private int firmwareHash;
@@ -97,7 +99,31 @@ public final class ComputerBlockEntity extends BlockEntity {
             outputsChanged = false;
             level.updateNeighborsAt(worldPosition, getBlockState().getBlock(), null);
         }
+        showState(m);
         flush();
+    }
+
+    /** Keeps the block's look in step with the machine, with a sound when something changes. */
+    private void showState(Machine m) {
+        boolean powered = false;
+        for (int face = 0; face < 6; face++) powered |= m.redstone().output(face) > 0;
+        ComputerBlock.Screen screen = switch (m.state()) {
+            case WAITING_INPUT -> ComputerBlock.Screen.PROMPT;
+            case FAULTED -> ComputerBlock.Screen.FAULT;
+            default -> ComputerBlock.Screen.IDLE;
+        };
+        BlockState now = getBlockState();
+        boolean wasPowered = now.getValue(ComputerBlock.POWERED);
+        ComputerBlock.Screen wasScreen = now.getValue(ComputerBlock.SCREEN);
+        if (powered == wasPowered && screen == wasScreen) return;
+
+        if (powered != wasPowered) {       // a relay clicking over, whatever the signal is wired to
+            level.playSound(null, worldPosition, SoundEvents.LEVER_CLICK, SoundSource.BLOCKS, 0.6f, powered ? 0.9f : 0.6f);
+        }
+        if (screen == ComputerBlock.Screen.FAULT && wasScreen != screen) {
+            level.playSound(null, worldPosition, SoundEvents.REDSTONE_TORCH_BURNOUT, SoundSource.BLOCKS, 0.5f, 1.4f);
+        }
+        level.setBlock(worldPosition, now.setValue(ComputerBlock.POWERED, powered).setValue(ComputerBlock.SCREEN, screen), 2);
     }
 
     // ---- redstone -----------------------------------------------------------

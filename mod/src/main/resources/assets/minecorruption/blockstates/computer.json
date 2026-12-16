@@ -1,8 +1,94 @@
 {
   "variants": {
-    "facing=north": { "model": "minecorruption:block/computer" },
-    "facing=east":  { "model": "minecorruption:block/computer", "y": 90 },
-    "facing=south": { "model": "minecorruption:block/computer", "y": 180 },
-    "facing=west":  { "model": "minecorruption:block/computer", "y": 270 }
+    "facing=north,powered=false,screen=idle": {
+      "model": "minecorruption:block/computer_idle_off"
+    },
+    "facing=east,powered=false,screen=idle": {
+      "model": "minecorruption:block/computer_idle_off",
+      "y": 90
+    },
+    "facing=south,powered=false,screen=idle": {
+      "model": "minecorruption:block/computer_idle_off",
+      "y": 180
+    },
+    "facing=west,powered=false,screen=idle": {
+      "model": "minecorruption:block/computer_idle_off",
+      "y": 270
+    },
+    "facing=north,powered=true,screen=idle": {
+      "model": "minecorruption:block/computer_idle_on"
+    },
+    "facing=east,powered=true,screen=idle": {
+      "model": "minecorruption:block/computer_idle_on",
+      "y": 90
+    },
+    "facing=south,powered=true,screen=idle": {
+      "model": "minecorruption:block/computer_idle_on",
+      "y": 180
+    },
+    "facing=west,powered=true,screen=idle": {
+      "model": "minecorruption:block/computer_idle_on",
+      "y": 270
+    },
+    "facing=north,powered=false,screen=prompt": {
+      "model": "minecorruption:block/computer_prompt_off"
+    },
+    "facing=east,powered=false,screen=prompt": {
+      "model": "minecorruption:block/computer_prompt_off",
+      "y": 90
+    },
+    "facing=south,powered=false,screen=prompt": {
+      "model": "minecorruption:block/computer_prompt_off",
+      "y": 180
+    },
+    "facing=west,powered=false,screen=prompt": {
+      "model": "minecorruption:block/computer_prompt_off",
+      "y": 270
+    },
+    "facing=north,powered=true,screen=prompt": {
+      "model": "minecorruption:block/computer_prompt_on"
+    },
+    "facing=east,powered=true,screen=prompt": {
+      "model": "minecorruption:block/computer_prompt_on",
+      "y": 90
+    },
+    "facing=south,powered=true,screen=prompt": {
+      "model": "minecorruption:block/computer_prompt_on",
+      "y": 180
+    },
+    "facing=west,powered=true,screen=prompt": {
+      "model": "minecorruption:block/computer_prompt_on",
+      "y": 270
+    },
+    "facing=north,powered=false,screen=fault": {
+      "model": "minecorruption:block/computer_fault_off"
+    },
+    "facing=east,powered=false,screen=fault": {
+      "model": "minecorruption:block/computer_fault_off",
+      "y": 90
+    },
+    "facing=south,powered=false,screen=fault": {
+      "model": "minecorruption:block/computer_fault_off",
+      "y": 180
+    },
+    "facing=west,powered=false,screen=fault": {
+      "model": "minecorruption:block/computer_fault_off",
+      "y": 270
+    },
+    "facing=north,powered=true,screen=fault": {
+      "model": "minecorruption:block/computer_fault_on"
+    },
+    "facing=east,powered=true,screen=fault": {
+      "model": "minecorruption:block/computer_fault_on",
+      "y": 90
+    },
+    "facing=south,powered=true,screen=fault": {
+      "model": "minecorruption:block/computer_fault_on",
+      "y": 180
+    },
+    "facing=west,powered=true,screen=fault": {
+      "model": "minecorruption:block/computer_fault_on",
+      "y": 270
+    }
   }
 }

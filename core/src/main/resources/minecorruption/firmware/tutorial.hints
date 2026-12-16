@@ -1,0 +1,22 @@
+You are looking at a copy of the lock, so nothing you do here can break
+anything. The lock is waiting for a password. Before answering, set a trap:
+type   b check
+That makes the program stop when it reaches the part named "check", which
+is where it decides whether a password is right.
+---
+Now give it any guess:   in hello
+The program runs and stops at check. The highlighted line in the code pane
+is the instruction it is about to run.
+---
+Run one instruction: press F7, or type s. Registers that just changed turn
+yellow. That instruction was "mov #..., r14": it put an address into r14.
+The program is about to compare your guess with whatever is stored there.
+---
+Look at what r14 points to:   read r14
+(or   mem r14   to show it in the memory pane). The right-hand column
+shows the same bytes as text.
+---
+That text is the password. Try it here first:   reset   then   c   then
+in <the password>
+When the copy accepts it, press Esc, right-click the real lock with an empty
+hand, and press Up then Enter: your answer is waiting in its history.

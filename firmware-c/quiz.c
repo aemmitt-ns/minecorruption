@@ -1,4 +1,4 @@
-/* quiz.c -- a times-table lock, written in C. Answer the question and the door opens. */
+/* quiz.c -- a times-table lock, written in C. Answer the question and it switches its redstone signal on. */
 #include "mc.h"
 
 static void put_number(unsigned n) {
@@ -30,7 +30,7 @@ int main(void) {
 
         mc_gets(answer, sizeof answer - 1);
         if (read_number(answer) == a * b) {
-            mc_puts("Correct. Door open.\n");
+            mc_puts("Correct. Signal on.\n");
             mc_redstone(MC_BACK, 15);
             return 0;
         }

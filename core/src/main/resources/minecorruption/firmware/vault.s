@@ -1,5 +1,5 @@
 ; vault.s -- a lock built properly. The password is not in this program at all:
-; the security module holds it, checks the attempt, and opens the door itself.
+; the security module holds it, checks the attempt, and switches the redstone signal on itself.
 ; Memory protection is switched on first, so code cannot be changed and data
 ; cannot be run. The only way in is the real password, hidden somewhere in the world.
 

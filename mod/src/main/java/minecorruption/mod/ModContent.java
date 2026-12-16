@@ -20,7 +20,8 @@ public final class ModContent {
     private static final ResourceKey<Item> DEBUGGER_KEY = ResourceKey.create(Registries.ITEM, Minecorruption.id("debugger"));
 
     public static final Block COMPUTER = Registry.register(BuiltInRegistries.BLOCK, COMPUTER_KEY,
-            new ComputerBlock(BlockBehaviour.Properties.of().strength(3.5f).setId(COMPUTER_KEY)));
+            new ComputerBlock(BlockBehaviour.Properties.of().strength(3.5f)
+                    .lightLevel(state -> state.getValue(ComputerBlock.POWERED) ? 7 : 0).setId(COMPUTER_KEY)));
 
     public static final Item COMPUTER_ITEM = Registry.register(BuiltInRegistries.ITEM, COMPUTER_ITEM_KEY,
             new BlockItem(COMPUTER, new Item.Properties().setId(COMPUTER_ITEM_KEY).useBlockDescriptionPrefix()));
