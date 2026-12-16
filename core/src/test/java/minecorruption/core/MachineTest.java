@@ -152,6 +152,70 @@ class MachineTest {
         assertEquals(15, doorSignal(m));
     }
 
+    @Test void debuggerStepsOverAndOutOfCalls() {
+        Debugger d = new Debugger(door().mirror());
+        Machine m = d.machine();
+        int start = m.firmware().symbols().get("start");
+        d.exec("s");                                   // mov #0x4400, sp
+        assertEquals(start + 4, m.cpu().pc());         // at "call #main"
+        assertTrue(d.exec("dis pc 1").contains("<main>"));
+
+        d.exec("b puts");
+        d.exec("c");                                   // inside puts, called from main
+        assertEquals(m.firmware().symbols().get("puts"), m.cpu().pc());
+        int returnTo = m.bus().read8(m.cpu().register(1)) | m.bus().read8(m.cpu().register(1) + 1) << 8;
+        d.exec("u puts");
+        d.exec("f");                                   // run puts to its end
+        assertEquals(returnTo, m.cpu().pc());
+
+        // the next call in main is gets: stepping over it stops at the prompt, inside the call
+        d.exec("s 2");
+        assertTrue(d.exec("dis pc 1").contains("<gets>"));
+        int afterGets = m.cpu().pc() + 4;
+        assertTrue(d.exec("n").contains("waiting for input"));
+        d.exec("b " + Integer.toHexString(afterGets));
+        d.exec("in hello");
+        assertEquals(afterGets, m.cpu().pc());
+        d.exec("s");                                   // mov sp, r15
+        assertTrue(d.exec("dis pc 1").contains("<check>"));
+        int afterCheck = m.cpu().pc() + 4;
+        d.exec("n");                                   // check runs to completion
+        assertEquals(afterCheck, m.cpu().pc());
+        assertEquals(0, m.cpu().register(15));         // "hello" is not the password
+    }
+
+    @Test void debuggerViewDescribesTheMachine() {
+        Debugger d = new Debugger(door().mirror());
+        Machine m = d.machine();
+        d.exec("b check");
+        d.exec("c");
+        d.exec("in hunter2");
+        DebugView v = DebugView.decode(d.view(12, 4).encode());
+        int check = m.firmware().symbols().get("check");
+        assertEquals("at breakpoint", v.status());
+        assertEquals(check, v.pc());
+        assertEquals("sp", v.registerNames().get(1));
+        assertEquals(m.cpu().register(1), v.registers()[1]);
+        assertEquals(12, v.code().size());
+        DebugView.Line at = v.code().stream().filter(l -> l.address() == check).findFirst().orElseThrow();
+        assertEquals("check", at.label());
+        assertTrue(at.breakpoint());
+        assertTrue(at.text().contains("<secret>"), at.text());
+        assertTrue(v.code().indexOf(at) <= 4);            // pc sits near the top third, with earlier code above it
+        assertEquals(64, v.memory().length);
+        assertEquals((m.cpu().register(1) & ~0xF) - 0x10, v.memoryBase());    // follows the stack
+
+        d.exec("mem secret");
+        v = d.view(12, 4);
+        assertTrue(new String(v.memory(), java.nio.charset.StandardCharsets.ISO_8859_1).contains("hunter2")
+                || v.memoryBase() == (m.firmware().symbols().get("secret") & ~0xF));
+        d.exec("t check");
+        assertFalse(d.view(12, 4).code().stream().anyMatch(DebugView.Line::breakpoint));
+        d.exec("c");
+        assertEquals("finished", d.view(4, 1).status());
+        assertEquals(15, d.view(4, 1).redstoneOut()[RedstonePort.BACK]);
+    }
+
     @Test void inputEscapes() {
         org.junit.jupiter.api.Assertions.assertArrayEquals(
                 new byte[] {'a', 0x40, (byte) 0xff, '\\', '\n', 0, '\\', 'x', 'z'}, InputText.parse("a\\x40\\xff\\\\\\n\\0\\xz"));

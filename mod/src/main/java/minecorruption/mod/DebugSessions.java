@@ -5,6 +5,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import minecorruption.core.Debugger;
 import minecorruption.core.Machine;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -37,12 +38,19 @@ public final class DebugSessions {
                 "mirroring device to debugger for local analysis... done.\n"
                         + "this is a copy: nothing you do here reaches the real device.\n"
                         + "type help for commands.\n\n" + debugger.describe());
+        sendView(player, pos, debugger);
+    }
+
+    /** Enough for the largest screen layout; the client shows as much as fits. */
+    private static void sendView(ServerPlayer player, BlockPos pos, Debugger debugger) {
+        ServerPlayNetworking.send(player, new Net.View(pos, debugger.view(28, 12).encode()));
     }
 
     static void input(ServerPlayer player, BlockPos pos, String line) {
         Session session = SESSIONS.get(player.getUUID());
         if (session == null || !session.pos.equals(pos)) return;
         Net.output(player, pos, true, "> " + line + "\n" + session.debugger.exec(line));
+        sendView(player, pos, session.debugger);
     }
 
     static void close(ServerPlayer player) {

@@ -38,6 +38,15 @@ public final class Net {
         @Override public Type<Output> type() { return TYPE; }
     }
 
+    /** Server to client: the state of a debugger session (an encoded DebugView), for the panes. */
+    public record View(BlockPos pos, byte[] data) implements CustomPacketPayload {
+        public static final Type<View> TYPE = new Type<>(Minecorruption.id("view"));
+        public static final StreamCodec<ByteBuf, View> CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, View::pos, ByteBufCodecs.byteArray(32_000), View::data, View::new);
+
+        @Override public Type<View> type() { return TYPE; }
+    }
+
     /** Client to server: the player pressed Enter. */
     public record Input(BlockPos pos, boolean debugger, String line) implements CustomPacketPayload {
         public static final Type<Input> TYPE = new Type<>(Minecorruption.id("input"));
@@ -62,6 +71,7 @@ public final class Net {
     static void init() {
         PayloadTypeRegistry.clientboundPlay().register(Open.TYPE, Open.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Output.TYPE, Output.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(View.TYPE, View.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(Input.TYPE, Input.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(Close.TYPE, Close.CODEC);
 

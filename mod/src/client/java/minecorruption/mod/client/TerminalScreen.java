@@ -3,12 +3,15 @@ package minecorruption.mod.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.List;
+import minecorruption.core.DebugView;
+import minecorruption.core.RedstonePort;
 import minecorruption.mod.Net;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 
@@ -23,6 +26,7 @@ public final class TerminalScreen extends Screen {
     private static final int WANTED_COLS = 100, MAX_COLS = 132, MAX_BUFFER = 64_000;
     private static final int BACKGROUND = 0xD8000000, TITLE_BAR = 0xE0102010, BORDER = 0xFF2E8B3A;
     private static final int TEXT = 0xFF9EF7A6, DIM = 0xFF4F9E58, INPUT = 0xFFFFFFFF;
+    private static final int CHANGED = 0xFFFFE066, ALERT = 0xFFFF5C5C, NAME = 0xFF7FD6FF, CURRENT_LINE = 0xFF14401C;
 
     private final BlockPos pos;
     private final boolean debugger;
@@ -33,6 +37,9 @@ public final class TerminalScreen extends Screen {
     private int scroll;                      // lines scrolled back from the bottom
     private List<String> wrapped = List.of();
     private int wrappedCols = -1;
+    private DebugView view, previous;        // debugger sessions only: what the panes show, and what they showed before
+    private final List<Integer> codeAddresses = new ArrayList<>();   // address on each visible code row, -1 for a name
+    private String lastCommand = "";
 
     public TerminalScreen(BlockPos pos, boolean debugger, String title, String text) {
         super(Component.literal(title));
@@ -43,6 +50,34 @@ public final class TerminalScreen extends Screen {
 
     boolean isFor(BlockPos pos, boolean debugger) {
         return this.pos.equals(pos) && this.debugger == debugger;
+    }
+
+    /** What the debugger panes currently show, or null. */
+    public DebugView view() {
+        return view;
+    }
+
+    /** Whether the paned layout is in use (it needs a large enough window). */
+    public boolean showsPanes() {
+        return panes();
+    }
+
+    /** Screen position (in GUI units) of the middle of a visible code row, for tests that click on it. */
+    public int[] codeRowPosition(int row) {
+        float scale = scale();
+        return new int[] {(int) ((left() + PAD + 10 * CELL_W) * scale),
+                (int) ((top() + TITLE_H + PAD + (1 + row) * CELL_H + CELL_H / 2) * scale)};
+    }
+
+    /** Address shown on a visible code row, or -1 for a name or an empty row. */
+    public int codeRowAddress(int row) {
+        return row < codeAddresses.size() ? codeAddresses.get(row) : -1;
+    }
+
+    void setView(DebugView next) {
+        previous = view;
+        view = next;
+        wrappedCols = -1;
     }
 
     void append(String text) {
@@ -111,30 +146,137 @@ public final class TerminalScreen extends Screen {
     private void draw(GuiGraphicsExtractor g) {
         int cols = cols(), rows = rows(), x0 = left(), y0 = top();
         int x1 = x0 + cols * CELL_W + 2 * PAD, y1 = y0 + rows * CELL_H + 2 * PAD + TITLE_H;
+        boolean panes = panes();
 
         g.fill(x0, y0, x1, y1, BACKGROUND);
         g.fill(x0, y0, x1, y0 + TITLE_H, TITLE_BAR);
         g.outline(x0, y0, x1 - x0, y1 - y0, BORDER);
         g.text(font, title, x0 + PAD, y0 + 2, DIM, false);
-        String hint = scroll > 0 ? "[scrolled: PgDn]" : "[Esc to close]";
+        if (panes) {
+            int statusX = x0 + PAD + font.width(title) + 12;
+            g.text(font, view.status(), statusX, y0 + 2, view.status().startsWith("fault") ? ALERT : TEXT, false);
+        }
+        String hint = scroll > 0 ? "[scrolled: PgDn]" : panes ? "[F5 run  F7 step  F8 over  F9 out  Enter repeats]" : "[Esc to close]";
         g.text(font, hint, x1 - PAD - font.width(hint), y0 + 2, DIM, false);
+
+        int gx = x0 + PAD, gy = y0 + TITLE_H + PAD;       // top-left of the character grid
+        int consoleTop = panes ? drawPanes(g, gx, gy, cols, rows) : 0;
 
         // the last row is the input line; the rows above it show the end of the output
         List<String> lines = lines();
-        int textRows = rows - 1;
+        int textRows = rows - consoleTop - 1;
         int end = Math.max(0, lines.size() - scroll);
         int start = Math.max(0, end - textRows);
-        int y = y0 + TITLE_H + PAD;
-        for (int i = start; i < end; i++, y += CELL_H) row(g, lines.get(i), x0 + PAD, y, TEXT);
+        int y = gy + consoleTop * CELL_H;
+        for (int i = start; i < end; i++, y += CELL_H) row(g, lines.get(i), gx, y, TEXT);
 
-        int inputY = y0 + TITLE_H + PAD + textRows * CELL_H;
+        int inputY = gy + (rows - 1) * CELL_H;
         String prompt = "> " + input;
         int shown = Math.max(0, prompt.length() - (cols - 1));       // keep the cursor in view
-        row(g, prompt.substring(shown), x0 + PAD, inputY, INPUT);
+        row(g, prompt.substring(shown), gx, inputY, INPUT);
         if (System.currentTimeMillis() / 500 % 2 == 0) {
-            int cx = x0 + PAD + (prompt.length() - shown) * CELL_W;
+            int cx = gx + (prompt.length() - shown) * CELL_W;
             g.fill(cx, inputY, cx + CELL_W - 1, inputY + CELL_H - 1, INPUT);
         }
+    }
+
+    // ---- debugger panes -----------------------------------------------------
+
+    private static final int SIDE_COLS = 22, MIN_PANE_COLS = 88, MIN_PANE_ROWS = 18;
+
+    /** Panes need room; on a small window the debugger is a plain terminal, which still does everything. */
+    private boolean panes() {
+        return debugger && view != null && cols() >= MIN_PANE_COLS && rows() >= MIN_PANE_ROWS;
+    }
+
+    private int codeRows() { return Math.max(8, Math.min(20, rows() * 45 / 100)); }
+    private int memoryRows() { return Math.max(6, Math.min(8, rows() / 4)); }
+
+    /**
+     * Draws code and registers side by side, then memory and redstone, and returns the
+     * grid row where the console starts.
+     */
+    private int drawPanes(GuiGraphicsExtractor g, int gx, int gy, int cols, int rows) {
+        int codeRows = codeRows(), memRows = memoryRows();
+        int sideX = gx + (cols - SIDE_COLS) * CELL_W;
+        int codeCols = cols - SIDE_COLS - 2;
+
+        // code: names get a line of their own, and the listing is positioned to keep pc in sight
+        List<String> text = new ArrayList<>();
+        List<Integer> addresses = new ArrayList<>();
+        int pcRow = 0;
+        for (DebugView.Line line : view.code()) {
+            if (!line.label().isEmpty()) {
+                text.add(line.label() + ":");
+                addresses.add(-1);
+            }
+            if (line.address() == view.pc()) pcRow = text.size();
+            text.add(String.format("  %04x: %-14s %s", line.address(), line.bytes(), line.text()));
+            addresses.add(line.address());
+        }
+        int first = Math.max(0, Math.min(pcRow - codeRows / 3, text.size() - codeRows));
+        row(g, "code", gx, gy, DIM);
+        codeAddresses.clear();
+        for (int r = 0; r < codeRows && first + r < text.size(); r++) {
+            int y = gy + (1 + r) * CELL_H, address = addresses.get(first + r);
+            codeAddresses.add(address);
+            String s = text.get(first + r);
+            if (s.length() > codeCols) s = s.substring(0, codeCols);
+            if (address == -1) {
+                row(g, s, gx, y, NAME);
+                continue;
+            }
+            boolean here = address == view.pc();
+            if (here) g.fill(gx - 2, y, gx + codeCols * CELL_W, y + CELL_H, CURRENT_LINE);
+            row(g, s, gx, y, here ? INPUT : TEXT);
+            boolean breakpoint = view.code().stream().anyMatch(l -> l.address() == address && l.breakpoint());
+            if (breakpoint) row(g, "o", gx, y, ALERT);
+            if (here) row(g, ">", gx + (breakpoint ? CELL_W : 0), y, INPUT);
+        }
+
+        // registers, two to a row; ones that changed since the last view stand out
+        row(g, "registers", sideX, gy, DIM);
+        int n = view.registers().length, digits = view.registerDigits();
+        for (int i = 0; i < n; i++) {
+            boolean changed = previous != null && previous.registers().length == n && previous.registers()[i] != view.registers()[i];
+            String s = String.format("%-3s %0" + digits + "x", view.registerNames().get(i), view.registers()[i]);
+            row(g, s, sideX + (i % 2) * 11 * CELL_W, gy + (1 + i / 2) * CELL_H, changed ? CHANGED : TEXT);
+        }
+        row(g, "flags " + view.flags(), sideX, gy + (1 + (n + 1) / 2) * CELL_H, TEXT);
+
+        // memory, with the bytes the stack pointer points at marked
+        int memTop = 1 + codeRows;
+        int base = view.memoryBase(), stack = view.registers().length > 1 ? view.registers()[1] : -1;
+        boolean comparable = previous != null && previous.memoryBase() == base && previous.memory().length == view.memory().length;
+        row(g, String.format("memory at %04x   (mem <addr> to move, mem to follow sp)", base), gx, gy + memTop * CELL_H, DIM);
+        for (int r = 0; r < memRows && (r + 1) * 16 <= view.memory().length; r++) {
+            int y = gy + (memTop + 1 + r) * CELL_H;
+            row(g, String.format("%04x:", (base + r * 16) & 0xFFFF), gx, y, DIM);
+            StringBuilder ascii = new StringBuilder();
+            for (int i = 0; i < 16; i++) {
+                int index = r * 16 + i, address = base + index, value = view.memory()[index] & 0xFF;
+                int color = comparable && previous.memory()[index] != view.memory()[index] ? CHANGED
+                        : address == stack || address == stack + 1 ? NAME : TEXT;
+                // pairs of bytes, with a wider gap in the middle
+                int col = 6 + i * 2 + i / 2 + (i >= 8 ? 1 : 0);
+                row(g, String.format("%02x", value), gx + col * CELL_W, y, color);
+                ascii.append(value >= 0x20 && value < 0x7F ? (char) value : '.');
+            }
+            row(g, ascii.toString(), gx + 48 * CELL_W, y, DIM);
+        }
+
+        // redstone ports
+        row(g, "redstone", sideX, gy + memTop * CELL_H, DIM);
+        for (int f = 0; f < 6 && f < memRows; f++) {
+            int out = view.redstoneOut()[f];
+            boolean changed = previous != null && previous.redstoneOut()[f] != out;
+            String s = String.format("%-6s in %2d out %2d", RedstonePort.FACES.get(f), view.redstoneIn()[f], out);
+            row(g, s, sideX, gy + (memTop + 1 + f) * CELL_H, changed ? CHANGED : out > 0 ? INPUT : TEXT);
+        }
+
+        int consoleTop = memTop + 1 + memRows;
+        g.fill(gx - 2, gy + consoleTop * CELL_H + 1, gx + cols * CELL_W + 2, gy + consoleTop * CELL_H + 2, BORDER);
+        return consoleTop + 1;
     }
 
     private void row(GuiGraphicsExtractor g, String s, int x, int y, int color) {
@@ -173,6 +315,8 @@ public final class TerminalScreen extends Screen {
             case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> {
                 String line = input.toString();
                 input.setLength(0);
+                if (debugger && line.isEmpty()) line = lastCommand;      // Enter alone repeats, handy for stepping
+                if (debugger) lastCommand = line;
                 if (!line.isEmpty() && (history.isEmpty() || !history.get(history.size() - 1).equals(line))) history.add(line);
                 historyIndex = history.size();
                 scroll = 0;
@@ -181,6 +325,10 @@ public final class TerminalScreen extends Screen {
             case InputConstants.KEY_BACKSPACE -> { if (input.length() > 0) input.setLength(input.length() - 1); }
             case InputConstants.KEY_UP -> recall(historyIndex - 1);
             case InputConstants.KEY_DOWN -> recall(historyIndex + 1);
+            case InputConstants.KEY_F5 -> command("c");
+            case InputConstants.KEY_F7 -> command("s");
+            case InputConstants.KEY_F8 -> command("n");
+            case InputConstants.KEY_F9 -> command("f");
             case InputConstants.KEY_PAGEUP -> scrollBy(page);
             case InputConstants.KEY_PAGEDOWN -> scrollBy(-page);
             default -> {
@@ -194,6 +342,28 @@ public final class TerminalScreen extends Screen {
             }
         }
         return true;
+    }
+
+    /** Sends a debugger command as if it had been typed. */
+    private void command(String line) {
+        if (!debugger) return;
+        lastCommand = line;
+        scroll = 0;
+        ClientPlayNetworking.send(new Net.Input(pos, true, line));
+    }
+
+    /** Clicking a line of code sets or clears a breakpoint on it. */
+    @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (panes() && event.isLeftMouse()) {
+            float scale = scale();
+            int x = (int) (event.x() / scale) - left() - PAD, y = (int) (event.y() / scale) - top() - TITLE_H - PAD;
+            int r = Math.floorDiv(y, CELL_H) - 1;
+            if (x >= 0 && x < (cols() - SIDE_COLS - 2) * CELL_W && r >= 0 && r < codeAddresses.size() && codeAddresses.get(r) >= 0) {
+                ClientPlayNetworking.send(new Net.Input(pos, true, "t " + Integer.toHexString(codeAddresses.get(r))));
+                return true;
+            }
+        }
+        return super.mouseClicked(event, doubleClick);
     }
 
     private void recall(int index) {

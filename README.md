@@ -30,6 +30,11 @@ Type `help` at the prompt.
 - Right-click the computer for its terminal. Type a line and press Enter; `\xNN` enters a raw byte.
 - Right-click it holding the debugger for a debugger on a private copy of the machine.
   Nothing done there reaches the real block.
+  With enough room it shows panes: code around the current instruction, registers, memory
+  and the redstone ports, with whatever changed on the last step highlighted. F5 runs, F7
+  steps, F8 steps over a call, F9 runs to the end of the routine, Enter alone repeats the
+  last command, and clicking a line of code toggles a breakpoint. On a small window it is a
+  plain terminal with the same commands (`help` lists them).
 - Every face reads and emits redstone. Faces are relative to the screen: front, back,
   left and right (as you look at the screen), top, bottom.
 - The CPU runs 2,000 instructions per game tick. Machine state is saved with the world.

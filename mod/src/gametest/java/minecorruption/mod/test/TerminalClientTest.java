@@ -76,13 +76,39 @@ public class TerminalClientTest implements FabricClientGameTest {
         ctx.waitTicks(2);
         input.pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
         ctx.waitForScreen(TerminalScreen.class);
-        // a bigger window, where the game picks a larger GUI scale and the terminal shrinks its text to fit more columns
+        // a bigger window: the text shrinks to fit more columns, and the debugger shows its panes
         input.resizeWindow(1280, 720);
         ctx.waitTicks(5);
-        int gui = ctx.computeOnClient(client -> client.getWindow().getGuiScale());
-        Minecorruption.LOG.info("terminal at 1280x720: GUI scale {}", gui);
+        check(ctx.computeOnClient(c -> ((TerminalScreen) c.gui.screen()).showsPanes()), "the debugger should show panes at 1280x720");
+        type(ctx, "b check");
+        type(ctx, "in abc");                       // runs to the breakpoint
+        int atCheck = pc(ctx);
+        input.pressKey(InputConstants.KEY_F7);     // step
+        ctx.waitTicks(10);
+        input.pressKey(InputConstants.KEY_RETURN); // Enter alone repeats it
+        ctx.waitTicks(10);
+        check(pc(ctx) == atCheck + 6, String.format("two steps from check (%04x) should reach %04x, at %04x", atCheck, atCheck + 6, pc(ctx)));
+
+        // click a line of code to put a breakpoint on it
+        int row = ctx.computeOnClient(c -> {
+            TerminalScreen t = (TerminalScreen) c.gui.screen();
+            for (int r = 0; r < 20; r++) if (t.codeRowAddress(r) > t.view().pc()) return r;
+            return -1;
+        });
+        int clicked = ctx.computeOnClient(c -> ((TerminalScreen) c.gui.screen()).codeRowAddress(row));
+        int[] at = ctx.computeOnClient(c -> ((TerminalScreen) c.gui.screen()).codeRowPosition(row));
+        int gui = ctx.computeOnClient(c -> c.getWindow().getGuiScale());
+        input.setCursorPos(at[0] * gui, at[1] * gui);
+        input.pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        ctx.waitTicks(10);
+        check(ctx.computeOnClient(c -> ((TerminalScreen) c.gui.screen()).view().code().stream()
+                .anyMatch(l -> l.address() == clicked && l.breakpoint())), String.format("clicking the line at %04x should set a breakpoint", clicked));
+        ctx.takeScreenshot("5a-debugger-panes");
+        type(ctx, "t " + Integer.toHexString(clicked));
+        type(ctx, "t check");
+        type(ctx, "c");                            // "abc" is wrong: back to the prompt
         type(ctx, "help");
-        ctx.takeScreenshot("5a-debugger-help-large-window");
+        ctx.takeScreenshot("5b-debugger-help");
         input.resizeWindow(854, 480);
         ctx.waitTicks(5);
         type(ctx, "dis main 4");
@@ -183,6 +209,10 @@ public class TerminalClientTest implements FabricClientGameTest {
                 throw new AssertionError(e);
             }
         });
+    }
+
+    private static int pc(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(c -> ((TerminalScreen) c.gui.screen()).view().pc());
     }
 
     private static ComputerBlockEntity computer(MinecraftServer server, BlockPos pos) {

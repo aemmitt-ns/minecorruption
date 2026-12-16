@@ -16,20 +16,24 @@ public final class Debugger {
     private static final String HELP = """
             c                    continue
             s [n]                step n instructions (default 1)
+            n                    step, but run a called routine to its end
+            f                    finish: run until the current routine returns
             b <addr>             set a breakpoint
             u <addr>             remove a breakpoint
+            t <addr>             toggle a breakpoint
             bl                   list breakpoints
             regs                 show registers
             let <reg> = <value>  set a register
             let <addr> = <byte>  set a byte of memory
             read <addr> [n]      hex dump n bytes (default 40)
+            mem [addr]           point the memory pane at an address (none: follow sp)
             dis [addr] [n]       disassemble n instructions (default 10, from pc)
             in <text>            answer an input prompt (\\xNN for a raw byte)
             inhex <hex bytes>    answer an input prompt with raw bytes
             io                   show the redstone ports
             rsin <face> <0-f>    pretend a redstone signal arrives at a face
             reset                power-cycle the machine
-            numbers are hex; names from the program work as addresses
+            numbers are hex; program names and registers work as addresses
             """;
 
     private final Machine m;
@@ -38,6 +42,7 @@ public final class Debugger {
     private final int addrDigits;
     private final StringBuilder out = new StringBuilder();
     private int runBudget = 5_000_000;
+    private Integer memoryBase;          // null: the memory pane follows the stack pointer
 
     public Debugger(Machine machine) {
         m = machine;
@@ -74,6 +79,14 @@ public final class Debugger {
                     for (int i = 0; i < n && m.state() == Machine.State.RUNNING; i++) m.step();
                     status();
                 }
+                case "n", "next" -> { stepOver(); status(); }
+                case "f", "finish" -> { finish(); status(); }
+                case "t", "toggle" -> {
+                    int a = value(t[1]);
+                    if (!m.breakpoints().remove(a)) m.breakpoints().add(a);
+                    line((m.breakpoints().contains(a) ? "breakpoint at " : "removed breakpoint at ") + addr(a));
+                }
+                case "mem" -> memoryBase = t.length > 1 ? value(t[1]) & ~0xF : null;
                 case "b", "break" -> { m.breakpoints().add(value(t[1])); line("breakpoint at " + addr(value(t[1]))); }
                 case "u", "unbreak" -> line(m.breakpoints().remove(value(t[1])) ? "removed" : "no breakpoint there");
                 case "bl" -> {
@@ -135,6 +148,116 @@ public final class Debugger {
         status();
     }
 
+    private static final int FINISH_LIMIT = 200_000;
+
+    /** Like a step, except that a call runs until it comes back. */
+    private void stepOver() {
+        if (m.state() != Machine.State.RUNNING) return;
+        int pc = m.cpu().pc();
+        Disassembler.Insn insn = disasm.decode(m.bus(), pc);
+        if (!disasm.isCall(insn)) {
+            m.step();
+            return;
+        }
+        int after = pc + insn.length();
+        boolean mine = m.breakpoints().add(after);
+        m.step();
+        if (m.run(runBudget) == Machine.Stop.BUDGET) line("still running (step limit reached): c to continue");
+        if (mine) m.breakpoints().remove(after);
+    }
+
+    /** Runs until the routine the machine is in returns, or a breakpoint is reached. */
+    private void finish() {
+        int depth = 0;
+        for (int steps = 0; m.state() == Machine.State.RUNNING; steps++) {
+            if (steps == FINISH_LIMIT) {
+                line("no return yet (step limit reached)");
+                return;
+            }
+            Disassembler.Insn insn = disasm.decode(m.bus(), m.cpu().pc());
+            m.step();
+            if (disasm.isCall(insn)) depth++;
+            else if (disasm.isReturn(insn) && depth-- == 0) return;
+            if (m.breakpoints().contains(m.cpu().pc())) return;
+        }
+    }
+
+    /** A snapshot for a debugger screen: {@code codeLines} of disassembly and {@code memoryRows} rows of 16 bytes. */
+    public DebugView view(int codeLines, int memoryRows) {
+        Cpu cpu = m.cpu();
+        int pc = cpu.pc();
+        int[] registers = new int[cpu.registerNames().size()];
+        for (int i = 0; i < registers.length; i++) registers[i] = cpu.register(i);
+
+        List<DebugView.Line> code = new java.util.ArrayList<>();
+        int a = codeStart(pc, codeLines / 3);
+        for (int i = 0; i < codeLines; i++) {
+            Disassembler.Insn insn = disasm.decode(m.bus(), a);
+            String label = labels.get(a);
+            code.add(new DebugView.Line(a, label == null ? "" : label, rawBytes(a, insn.length()),
+                    named(insn.text()), m.breakpoints().contains(a)));
+            a = (a + insn.length()) & (m.bus().size() - 1);
+        }
+
+        int stack = registers.length > 1 ? registers[1] : 0;
+        int base = (memoryBase != null ? memoryBase : (stack & ~0xF) - 0x10) & (m.bus().size() - 1);
+        byte[] memory = new byte[memoryRows * 16];
+        for (int i = 0; i < memory.length; i++) memory[i] = (byte) m.bus().read8(base + i);
+
+        int[] rsIn = new int[6], rsOut = new int[6];
+        for (int f = 0; f < 6; f++) {
+            rsIn[f] = m.redstone().input(f);
+            rsOut[f] = m.redstone().output(f);
+        }
+        String status = switch (m.state()) {
+            case WAITING_INPUT -> "waiting for input";
+            case HALTED -> "finished";
+            case FAULTED -> "fault: " + m.faultMessage();
+            default -> m.breakpoints().contains(pc) ? "at breakpoint" : "stopped";
+        };
+        return new DebugView(status, pc, cpu.registerNames(), registers, (cpu.registerBits() + 3) / 4, cpu.flags(),
+                code, base, memory, rsIn, rsOut);
+    }
+
+    /**
+     * Where a code listing should start so that pc sits about {@code before} lines down.
+     * Instructions vary in length, so the only safe way to find earlier ones is to walk
+     * forward from a known boundary: the nearest name at or before pc.
+     */
+    private int codeStart(int pc, int before) {
+        Map.Entry<Integer, String> known = labels.floorEntry(pc);
+        if (known == null) return pc;
+        List<Integer> seen = new java.util.ArrayList<>();
+        int a = known.getKey();
+        while (a < pc && seen.size() < 2000) {
+            seen.add(a);
+            a += disasm.decode(m.bus(), a).length();
+        }
+        if (a != pc || seen.isEmpty()) return pc;
+        return seen.get(Math.max(0, seen.size() - before));
+    }
+
+    private String rawBytes(int a, int length) {
+        StringBuilder raw = new StringBuilder();
+        for (int k = 0; k < length; k++) {
+            raw.append(String.format("%02x", m.bus().read8(a + k)));
+            if (k % 2 == 1 && k + 1 < length) raw.append(' ');
+        }
+        return raw.toString();
+    }
+
+    private static final java.util.regex.Pattern ADDRESS = java.util.regex.Pattern.compile("0x([0-9a-f]{4,})");
+
+    /** Adds the name of the first address in an instruction that has one: "call #0x4474" becomes "call #0x4474 <main>". */
+    private String named(String text) {
+        java.util.regex.Matcher match = ADDRESS.matcher(text);
+        while (match.find()) {
+            String name = labels.get(Integer.parseInt(match.group(1), 16));
+            if (name != null) return text + " <" + name + ">";
+        }
+        return text;
+    }
+
     private void regs() {
         Cpu cpu = m.cpu();
         List<String> names = cpu.registerNames();
@@ -174,12 +297,7 @@ public final class Debugger {
         String label = labels.get(a);
         if (label != null) line(label + ":");
         Disassembler.Insn i = disasm.decode(m.bus(), a);
-        StringBuilder raw = new StringBuilder();
-        for (int k = 0; k < i.length(); k++) {
-            raw.append(String.format("%02x", m.bus().read8(a + k)));
-            if (k % 2 == 1) raw.append(' ');
-        }
-        line(String.format("%s%s:  %-15s %s", a == m.cpu().pc() ? "* " : "  ", addr(a), raw, i.text()));
+        line(String.format("%s%s:  %-15s %s", a == m.cpu().pc() ? "* " : "  ", addr(a), rawBytes(a, i.length()), named(i.text())));
         return i.length();
     }
 
@@ -203,6 +321,8 @@ public final class Debugger {
     private int value(String t) {
         Integer symbol = m.firmware().symbols().get(t);
         if (symbol != null) return symbol;
+        int register = m.cpu().registerNames().indexOf(t.toLowerCase(Locale.ROOT));
+        if (register >= 0) return m.cpu().register(register);
         String s = t.toLowerCase(Locale.ROOT);
         return Integer.parseInt(s.startsWith("0x") ? s.substring(2) : s, 16);
     }
