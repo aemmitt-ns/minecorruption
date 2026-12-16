@@ -300,7 +300,7 @@ class MachineTest {
         assertTrue(guide.lines().allMatch(l -> l.length() <= 78), "guide lines must fit a narrow terminal");
         assertTrue(d.exec("help").contains("help asm"));
 
-        d.exec("reset");
+        assertTrue(d.exec("r").contains("start:"));     // r is short for reset
         d.exec("u check");
         d.exec("c");
         int unlock = d.machine().firmware().symbols().get("unlock");

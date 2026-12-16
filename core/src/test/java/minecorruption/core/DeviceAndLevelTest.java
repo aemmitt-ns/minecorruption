@@ -146,6 +146,87 @@ class DeviceAndLevelTest {
         assertTrue(new Debugger(level("door").mirror()).exec("hint").contains("no hints"));
     }
 
+    // ---- the relay station ---------------------------------------------------
+
+    static Machine withHints(String name) {
+        return new Machine(ARCH, ARCH.assemble(resource(name + ".s")).withHints(Firmware.parseHints(resource(name + ".hints"))));
+    }
+
+    @Test void stationGateUnscramblesItsPasswordThenActsAsARelay() {
+        Machine m = withHints("station_gate");
+        assertEquals(4, m.firmware().hints().size());
+        // the way the hints describe: the stored bytes xor 0x2a, up to the byte that becomes 0
+        int secret = m.firmware().symbols().get("secret");
+        StringBuilder password = new StringBuilder();
+        for (int a = secret; (m.bus().read8(a) ^ 0x2a) != 0; a++) password.append((char) (m.bus().read8(a) ^ 0x2a));
+        assertEquals("minecart", password.toString());
+
+        StringBuilder text = listen(m);
+        m.run(BIG);
+        type(m, "minecar");
+        assertEquals(0, m.redstone().output(RedstonePort.RIGHT));
+        type(m, "minecarts");
+        assertEquals(0, m.redstone().output(RedstonePort.RIGHT));
+        type(m, password.toString());
+        assertEquals(15, m.redstone().output(RedstonePort.RIGHT));
+        assertEquals(0, m.redstone().output(RedstonePort.LEFT));
+
+        type(m, "d");
+        assertEquals(13, m.redstone().output(RedstonePort.LEFT));
+        type(m, "7");
+        assertEquals(7, m.redstone().output(RedstonePort.LEFT));
+        for (String bad : new String[] {"g", "", ":", "A", " "}) {
+            type(m, bad);
+            assertEquals(7, m.redstone().output(RedstonePort.LEFT), "input \"" + bad + "\" must leave the relay alone");
+        }
+        type(m, "0");
+        assertEquals(0, m.redstone().output(RedstonePort.LEFT));
+        assertEquals(15, m.redstone().output(RedstonePort.RIGHT));
+        assertEquals(Machine.State.WAITING_INPUT, m.state());
+        assertTrue(text.toString().contains("One digit"));
+    }
+
+    @Test void stationLinkNeedsTheExactSignalThenTheRightResponse() {
+        Machine m = withHints("station_link");
+        StringBuilder text = listen(m);
+        m.run(BIG);
+        assertTrue(text.toString().contains("Signal level: 0\nNo lock."), text.toString());
+        m.redstone().setInput(RedstonePort.LEFT, 5);        // what full power gives after ten blocks of dust
+        type(m, "");
+        assertTrue(text.toString().contains("Signal level: 5\nNo lock."), text.toString());
+        m.redstone().setInput(RedstonePort.LEFT, 3);
+        type(m, "");
+        assertTrue(text.toString().contains("Signal locked."), text.toString());
+
+        type(m, "0000");
+        if (m.redstone().output(RedstonePort.RIGHT) == 0) {
+            String shown = text.toString().trim();
+            int challenge = Integer.parseInt(shown.substring(shown.length() - 4), 16);
+            int swapped = (challenge << 8 | challenge >> 8) & 0xffff;
+            type(m, String.format("%04x", (swapped + 0x1234) & 0xffff));
+        }
+        assertEquals(15, m.redstone().output(RedstonePort.RIGHT));
+        assertEquals(Machine.State.HALTED, m.state());
+
+        // a debugger copy can be handed a signal to experiment with
+        Debugger d = new Debugger(withHints("station_link").mirror());
+        d.exec("c");
+        d.exec("rsin left 3");
+        assertTrue(d.exec("in").contains("Signal locked."));
+    }
+
+    @Test void stationVaultOpensBothSidesForTheModulePassword() {
+        Machine m = withHints("station_vault");
+        m.hsm().setSecret("amethyst".getBytes(StandardCharsets.ISO_8859_1));
+        m.run(BIG);
+        type(m, "minecart");
+        assertEquals(0, m.redstone().output(RedstonePort.RIGHT));
+        type(m, "amethyst");
+        assertEquals(15, m.redstone().output(RedstonePort.RIGHT));
+        assertEquals(15, m.redstone().output(RedstonePort.BACK));
+        assertTrue(m.mpu().enabled());
+    }
+
     // ---- devices ------------------------------------------------------------
 
     @Test void randomWordsAreRepeatableOnlyWithASeed() {

@@ -41,15 +41,19 @@ public final class DebugSessions {
         sendView(player, pos, debugger);
     }
 
-    /** Enough for the largest screen layout; the client shows as much as fits. */
+    /** More code than fits on screen, so the code pane can be scrolled without asking again. */
     private static void sendView(ServerPlayer player, BlockPos pos, Debugger debugger) {
-        ServerPlayNetworking.send(player, new Net.View(pos, debugger.view(28, 12).encode()));
+        ServerPlayNetworking.send(player, new Net.View(pos, debugger.view(72, 12).encode()));
     }
 
     static void input(ServerPlayer player, BlockPos pos, String line) {
         Session session = SESSIONS.get(player.getUUID());
         if (session == null || !session.pos.equals(pos)) return;
-        Net.output(player, pos, true, "> " + line + "\n" + session.debugger.exec(line));
+        if (line.startsWith("@")) {
+            session.debugger.exec(line.substring(1));       // from the screen itself (scrolling a pane): no echo
+        } else {
+            Net.output(player, pos, true, "> " + line + "\n" + session.debugger.exec(line));
+        }
         sendView(player, pos, session.debugger);
     }
 

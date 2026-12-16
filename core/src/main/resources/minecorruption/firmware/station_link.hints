@@ -1,0 +1,17 @@
+This receiver only wakes up when the signal arriving at its left side has
+one exact strength. Find the instruction that checks it:   dis wait 8
+In this copy you can pretend any strength arrives:   rsin left 5   then
+press Enter at the prompt with   in   and see what it says.
+---
+Redstone loses 1 strength for every block of dust it travels along. Count
+the dust between the two computers (you can see the cable through the
+glass, and both ends are one block inside the wall). The first dust
+carries the full strength. Work out what the gate has to send.
+---
+Once locked, it shows a random challenge and wants the matching response.
+The copy's random numbers are not the real machine's, so learn the rule,
+not the number:   dis again 16
+"swpb" swaps the two bytes of a number: 0x12ab becomes 0xab12.
+---
+The response is the challenge with its bytes swapped, plus 0x1234, as four
+hex digits. Numbers wrap round past ffff.

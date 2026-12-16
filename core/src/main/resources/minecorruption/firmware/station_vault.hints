@@ -1,0 +1,7 @@
+Look through this program: there is no password in it. It hands your
+attempt to a separate security module (the HSM lines) and only hears back
+yes or no. The module's secret is not in this machine's memory, and the
+copy you are debugging was not given it at all.
+---
+So the debugger cannot solve this one. Someone who works here wrote the
+password down. Have another look around the station.

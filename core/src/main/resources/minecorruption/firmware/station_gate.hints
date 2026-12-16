@@ -1,0 +1,15 @@
+This lock keeps its password scrambled, so reading memory shows nonsense.
+But to compare your guess it has to unscramble each letter first. Set a
+trap and give it a guess:   b check   then   in hello
+---
+Step through the loop with F7 and watch r13. After the "xor" instruction
+it holds one real letter of the password, as a number: 0x6d is the letter m.
+The loop stops at your first wrong letter, so guess again with the letters
+you know so far.
+---
+Or do it by hand:   read secret   shows the scrambled bytes. The program
+xors each one with 0x2a. A byte that becomes 0 marks the end.
+---
+After the password it asks for a relay power. That is the strength (0 to
+15, typed as one hex digit) of the redstone signal it sends down the cable
+to the next computer. The next computer will tell you if it is wrong.

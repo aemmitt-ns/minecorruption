@@ -33,7 +33,8 @@ Type `help` at the prompt.
   With enough room it shows panes: code around the current instruction, registers, memory
   and the redstone ports, with whatever changed on the last step highlighted. F5 runs, F7
   steps, F8 steps over a call, F9 runs to the end of the routine, Enter alone repeats the
-  last command, and clicking a line of code toggles a breakpoint. On a small window it is a
+  last command, and clicking a line of code toggles a breakpoint. The mouse wheel scrolls
+  whichever pane it is over: code, memory or the console. On a small window it is a
   plain terminal with the same commands (`help` lists them). `help asm` is a short guide to
   reading MSP430 assembly; F6 hides the panes to give long output like that the whole window.
 - Up and Down recall earlier lines, and the history survives closing the terminal (until you

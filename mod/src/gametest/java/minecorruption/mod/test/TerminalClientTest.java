@@ -108,6 +108,21 @@ public class TerminalClientTest implements FabricClientGameTest {
         check(ctx.computeOnClient(c -> ((TerminalScreen) c.gui.screen()).view().code().stream()
                 .anyMatch(l -> l.address() == clicked && l.breakpoint())), String.format("clicking the line at %04x should set a breakpoint", clicked));
         ctx.takeScreenshot("5a-debugger-panes");
+
+        // the wheel scrolls the pane under the mouse: code, then memory
+        int topBefore = ctx.computeOnClient(c -> ((TerminalScreen) c.gui.screen()).codeRowAddress(1));
+        input.scroll(-1);
+        ctx.waitTicks(5);
+        int topAfter = ctx.computeOnClient(c -> ((TerminalScreen) c.gui.screen()).codeRowAddress(1));
+        check(topAfter != topBefore, String.format("scrolling over the code pane should move it (still %04x)", topAfter));
+        int[] mem = ctx.computeOnClient(c -> ((TerminalScreen) c.gui.screen()).codeRowPosition(14));
+        int memBefore = ctx.computeOnClient(c -> ((TerminalScreen) c.gui.screen()).view().memoryBase());
+        input.setCursorPos(mem[0] * gui, mem[1] * gui);
+        input.scroll(-1);
+        ctx.waitTicks(10);
+        int memAfter = ctx.computeOnClient(c -> ((TerminalScreen) c.gui.screen()).view().memoryBase());
+        check(memAfter == memBefore + 0x30, String.format("scrolling over the memory pane should move it from %04x to %04x, at %04x", memBefore, memBefore + 0x30, memAfter));
+        type(ctx, "mem");
         type(ctx, "t " + Integer.toHexString(clicked));
         type(ctx, "t check");
         type(ctx, "c");                            // "abc" is wrong: back to the prompt

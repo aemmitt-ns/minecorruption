@@ -32,7 +32,7 @@ public final class Debugger {
             inhex <hex bytes>    answer an input prompt with raw bytes
             io                   show the redstone ports
             rsin <face> <0-f>    pretend a redstone signal arrives at a face
-            reset                power-cycle the machine
+            reset, r             power-cycle the machine
             hint [n]             the next hint for this level, or hint number n
             help asm             a short guide to reading the assembly
             numbers are hex; program names and registers work as addresses
@@ -96,7 +96,7 @@ public final class Debugger {
                     if (m.breakpoints().isEmpty()) line("no breakpoints");
                     for (int b : m.breakpoints()) line(addr(b) + where(b));
                 }
-                case "regs", "r" -> regs();
+                case "regs" -> regs();
                 case "let" -> let(trimmed.substring(3).replace("=", " ").trim().split("\\s+"));
                 case "read" -> dump(value(t[1]), t.length > 2 ? value(t[2]) : 0x40);
                 case "dis", "d" -> {
@@ -112,7 +112,7 @@ public final class Debugger {
                     m.redstone().setInput(face, value(t[2]));
                     io();
                 }
-                case "reset" -> { m.reset(); status(); }
+                case "reset", "r" -> { m.reset(); status(); }
                 case "hint", "hints" -> {
                     List<String> hints = m.firmware().hints();
                     if (t.length > 1) nextHint = Integer.parseInt(t[1]) - 1;
