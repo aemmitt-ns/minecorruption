@@ -34,8 +34,18 @@ Type `help` at the prompt.
 - The CPU runs 2,000 instructions per game tick. Machine state is saved with the world.
 - Firmware comes from datapacks: `data/<namespace>/minecorruption/firmware/<arch>/<name>.s`
   (assembly) or `.hex` (Intel HEX) becomes `<namespace>:<name>`. New blocks run `minecorruption:door`.
-- `/minecorruption list`, `/minecorruption flash <pos> <firmware>`, `/minecorruption reboot <pos>`
+- `/minecorruption list`, `flash <pos> <firmware>`, `secret <pos> <password>`, `reboot <pos>`
   (needs the same permission as `/setblock`).
+
+### Levels included
+
+| Firmware   | What it teaches                                                        |
+|------------|------------------------------------------------------------------------|
+| `door`     | finding a password in memory; what happens when input outruns its buffer |
+| `switches` | reading code that reads redstone: set three levers, no typing          |
+| `checksum` | arithmetic on input: any four characters with the right total          |
+| `dice`     | challenge and response with random numbers and hex                     |
+| `vault`    | a lock done properly: security module plus memory protection; the password is hidden in the world |
 
 ## The machine (MSP430)
 
@@ -52,7 +62,22 @@ Type `help` at the prompt.
 | `0x36`        | `CON_CTL`  | write 1 to ask the player for a line (CPU waits)         |
 | `0x38`        | `CON_CNT`  | word: bytes stored by the last request                   |
 
+| `0x40`        | `RNG`      | word: a fresh random number on every read                |
+| `0x50`        | `HSM_BUF`  | word: address of a zero-terminated password attempt      |
+| `0x52`        | `HSM_CTL`  | write 1 to check the attempt; 2 to check and, if right, drive `HSM_FACE` to 15 |
+| `0x53`        | `HSM_STATUS` | 1 if the last check matched                            |
+| `0x54`        | `HSM_FACE` | which face `HSM_CTL`=2 opens (0-5)                       |
+| `0x60`        | `MPU_PAGE` | which 256-byte page `MPU_PERM` refers to                 |
+| `0x61`        | `MPU_PERM` | that page's permissions: bit 0 writable, bit 1 executable |
+| `0x62`        | `MPU_CTL`  | bit 0 enforce permissions, bit 1 lock them until reset   |
+
 Input stores at most `CON_LEN` bytes and adds a 0 terminator only if fewer arrived.
+
+The security module's password is set per block with `/minecorruption secret` and is never in
+the machine's memory. A debugger mirror gets neither the password nor the random generator's
+state, so it can't be used to read one or predict the other.
+
+A face that drives redstone dust reads its own signal back on that face's input.
 The assembler predefines all of these names.
 
 ## Layout

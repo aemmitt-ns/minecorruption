@@ -2,6 +2,7 @@ package minecorruption.mod;
 
 import com.mojang.serialization.Codec;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Set;
@@ -27,6 +28,7 @@ public final class ComputerBlockEntity extends BlockEntity {
     private static final double REACH_SQUARED = 8 * 8;
 
     private Identifier firmwareId = Minecorruption.id("door");
+    private String secret = "";           // the security module's password; never part of the machine's memory
     private Machine machine;
     private int firmwareHash;
     private byte[] savedState;            // loaded from disk, waiting for the machine to be built
@@ -68,6 +70,7 @@ public final class ComputerBlockEntity extends BlockEntity {
             }
             savedState = null;
             machine.setHost(world);
+            machine.hsm().setSecret(secret.getBytes(StandardCharsets.ISO_8859_1));
             outputsChanged = true;
             refreshInputs();
         }
@@ -172,6 +175,13 @@ public final class ComputerBlockEntity extends BlockEntity {
         setChanged();
     }
 
+    /** Sets the password the security module checks against. Empty means it accepts nothing. */
+    void setSecret(String secret) {
+        this.secret = secret;
+        if (machine != null) machine.hsm().setSecret(secret.getBytes(StandardCharsets.ISO_8859_1));
+        setChanged();
+    }
+
     private void print(String s) {
         log.append(s);
         if (log.length() > LOG_LIMIT) log.delete(0, log.length() - LOG_LIMIT);
@@ -207,6 +217,7 @@ public final class ComputerBlockEntity extends BlockEntity {
         super.saveAdditional(out);
         out.putString("firmware", firmwareId.toString());
         out.putString("log", log.toString());
+        out.putString("secret", secret);
         if (machine != null) {
             out.putInt("firmware_hash", firmwareHash);
             out.store("state", Codec.BYTE_BUFFER, ByteBuffer.wrap(machine.snapshot()));
@@ -222,6 +233,7 @@ public final class ComputerBlockEntity extends BlockEntity {
         if (id != null) firmwareId = id;
         log.setLength(0);
         log.append(in.getStringOr("log", ""));
+        secret = in.getStringOr("secret", "");
         savedHash = in.getIntOr("firmware_hash", 0);
         savedState = in.read("state", Codec.BYTE_BUFFER).map(buffer -> {
             byte[] bytes = new byte[buffer.remaining()];

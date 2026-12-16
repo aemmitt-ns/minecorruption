@@ -15,7 +15,7 @@ public final class Machine {
 
     public enum Stop { BUDGET, BREAKPOINT, WAITING_INPUT, HALTED, FAULTED }
 
-    private static final int MAGIC = 0x4D434F52, VERSION = 1;   // "MCOR"
+    private static final int MAGIC = 0x4D434F52, VERSION = 2;   // "MCOR"
 
     private final Architecture arch;
     private final Firmware firmware;
@@ -23,6 +23,9 @@ public final class Machine {
     private final Cpu cpu;
     private final RedstonePort redstone = new RedstonePort();
     private final Console console = new Console();
+    private final Rng rng = new Rng();
+    private final Hsm hsm;
+    private final Mpu mpu;
     private final Set<Integer> breakpoints = new TreeSet<>();
     private State state;
     private String faultMessage;
@@ -35,6 +38,12 @@ public final class Machine {
         bus = new Bus(arch.addressBits());
         bus.map(arch.ioBase(), redstone);
         bus.map(arch.ioBase() + 0x10, console);
+        bus.map(arch.ioBase() + 0x20, rng);
+        hsm = new Hsm(bus, redstone);
+        bus.map(arch.ioBase() + 0x30, hsm);
+        mpu = new Mpu(bus.size());
+        bus.map(arch.ioBase() + 0x40, mpu);
+        bus.setGuard(mpu);
         cpu = arch.createCpu(bus);
         reset();
     }
@@ -45,6 +54,8 @@ public final class Machine {
         for (Firmware.Segment s : firmware.segments()) bus.load(s.address(), s.data());
         redstone.reset();
         console.reset();
+        hsm.reset();
+        mpu.reset();
         cpu.reset();
         state = State.RUNNING;
         faultMessage = null;
@@ -96,10 +107,15 @@ public final class Machine {
         if (state != State.WAITING_INPUT) throw new IllegalStateException("machine is not waiting for input");
         int max = console.maxLength(), addr = console.bufferAddress();
         int n = Math.min(max, data.length);
-        for (int i = 0; i < n; i++) bus.write8(addr + i, data[i]);
-        if (n < max) bus.write8(addr + n, 0);
         console.complete(n);
         state = State.RUNNING;
+        try {
+            for (int i = 0; i < n; i++) bus.write8(addr + i, data[i]);
+            if (n < max) bus.write8(addr + n, 0);
+        } catch (CpuFault f) {          // the buffer reached into a write-protected page
+            state = State.FAULTED;
+            faultMessage = f.getMessage();
+        }
     }
 
     /** Complete machine state, for saving with the block and for {@link #mirror()}. Breakpoints are not included. */
@@ -116,6 +132,8 @@ public final class Machine {
             cpu.save(out);
             redstone.save(out);
             console.save(out);
+            hsm.save(out);
+            mpu.save(out);
             out.write(bus.ram());
             return bytes.toByteArray();
         } catch (IOException e) {
@@ -139,6 +157,8 @@ public final class Machine {
             cpu.load(in);
             redstone.load(in);
             console.load(in);
+            hsm.load(in);
+            mpu.load(in);
             in.readFully(bus.ram());
             resumingFromBreakpoint = false;
         } catch (IOException e) {
@@ -148,7 +168,8 @@ public final class Machine {
 
     /**
      * An independent copy in the same state, attached to no host. This is what the
-     * debugger works on: nothing done to the copy can reach the real block.
+     * debugger works on: nothing done to the copy can reach the real block. The copy
+     * does not get the security module's secret or the random generator's state.
      */
     public Machine mirror() {
         Machine copy = new Machine(arch, firmware);
@@ -162,6 +183,9 @@ public final class Machine {
     public Cpu cpu() { return cpu; }
     public RedstonePort redstone() { return redstone; }
     public Console console() { return console; }
+    public Rng rng() { return rng; }
+    public Hsm hsm() { return hsm; }
+    public Mpu mpu() { return mpu; }
     public Set<Integer> breakpoints() { return breakpoints; }
     public State state() { return state; }
     public String faultMessage() { return faultMessage; }

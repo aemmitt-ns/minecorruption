@@ -2,6 +2,7 @@ package minecorruption.mod.test;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import minecorruption.core.Machine;
+import minecorruption.core.RedstonePort;
 import minecorruption.mod.ComputerBlockEntity;
 import minecorruption.mod.FirmwareRegistry;
 import minecorruption.mod.Minecorruption;
@@ -13,6 +14,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.RedstoneLampBlock;
 
 /**
@@ -71,11 +74,13 @@ public class TerminalClientTest implements FabricClientGameTest {
         ctx.waitTicks(2);
         input.pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
         ctx.waitForScreen(TerminalScreen.class);
-        type(ctx, "dis main 8");
-        type(ctx, "let pc = unlock");
-        type(ctx, "c");
-        type(ctx, "regs");
+        type(ctx, "dis main 4");
+        type(ctx, "let pc = unlock");       // the cheat the mirror exists to contain
+        type(ctx, "in x");
+        type(ctx, "io");
         ctx.takeScreenshot("5-debugger");
+        Machine.State live = server.computeOnServer(s -> computer(s, COMPUTER).machine().state());
+        check(live == Machine.State.WAITING_INPUT, "the real machine should be untouched by the debugger, state=" + live);
         check(signal(server) == 0, "the debugger works on a copy: the real door must stay shut");
         input.pressKey(InputConstants.KEY_ESCAPE);
         ctx.waitTicks(5);
@@ -94,14 +99,38 @@ public class TerminalClientTest implements FabricClientGameTest {
         input.pressKey(InputConstants.KEY_ESCAPE);
         ctx.waitTicks(5);
 
+        // a second computer: redstone dust behind it, then a lamp; and a vault with a security module
+        server.runCommand("setblock 3 200 3 minecorruption:computer[facing=north]");
+        server.runCommand("setblock 3 200 4 minecraft:redstone_wire");
+        server.runCommand("setblock 3 200 5 minecraft:redstone_lamp");
+        server.runCommand("setblock -3 200 3 minecorruption:computer[facing=north]");
+        server.runCommand("setblock -3 200 4 minecraft:redstone_lamp");
+        server.runCommand("minecorruption flash -3 200 3 minecorruption:vault");
+        server.runCommand("minecorruption secret -3 200 3 swordfish");
+        ctx.waitTicks(10);
+        BlockPos dusty = new BlockPos(3, 200, 3), vault = new BlockPos(-3, 200, 3);
+        server.runOnServer(s -> computer(s, dusty).machine().provideInput("hunter2".getBytes()));
+        server.runOnServer(s -> computer(s, vault).machine().provideInput("swordfish".getBytes()));
+        ctx.waitTicks(10);
+        int wire = server.computeOnServer(s -> s.overworld().getBlockState(dusty.south()).getValue(BlockStateProperties.POWER));
+        boolean dustLamp = server.computeOnServer(s -> s.overworld().getBlockState(dusty.south(2)).getValue(RedstoneLampBlock.LIT));
+        int readback = server.computeOnServer(s -> computer(s, dusty).machine().redstone().input(RedstonePort.BACK));
+        Minecorruption.LOG.info("dust behind an open lock: power={} lamp lit={} computer reads back {}", wire, dustLamp, readback);
+        check(wire == 15, "dust behind the computer should be fully powered, got " + wire);
+        check(dustLamp, "a lamp at the end of that dust should be lit");
+        check(server.computeOnServer(s -> s.overworld().getBlockState(vault.south()).getValue(RedstoneLampBlock.LIT)),
+                "the vault should open for the password set with /minecorruption secret");
+        input.lookAt(0f, 20f);
+        ctx.waitTicks(5);
+        ctx.takeScreenshot("7-three-computers");
+
         // leave the world and come back: the machine and its output are restored from disk
         world.close();
         world = world.getWorldSave().open();
         server = world.getServer();
         ctx.waitTicks(40);
         check(signal(server) == 15, "door should still be open after reloading the world, signal=" + signal(server));
-        Machine.State state = server.computeOnServer(s ->
-                ((ComputerBlockEntity) s.overworld().getBlockEntity(COMPUTER)).machine().state());
+        Machine.State state = server.computeOnServer(s -> computer(s, COMPUTER).machine().state());
         check(state == Machine.State.HALTED, "machine state after reload: " + state);
         world.close();
     }
@@ -120,6 +149,10 @@ public class TerminalClientTest implements FabricClientGameTest {
 
     private static boolean lampLit(TestServerContext server) {
         return server.computeOnServer(s -> s.overworld().getBlockState(LAMP).getValue(RedstoneLampBlock.LIT));
+    }
+
+    private static ComputerBlockEntity computer(MinecraftServer server, BlockPos pos) {
+        return (ComputerBlockEntity) server.overworld().getBlockEntity(pos);
     }
 
     private static void check(boolean ok, String message) {

@@ -10,7 +10,7 @@ public interface Architecture {
 
     int addressBits();
 
-    /** Where the standard device block goes: redstone at +0x00, console at +0x10. */
+    /** Where the standard device block goes: redstone +0x00, console +0x10, random +0x20, security module +0x30, memory protection +0x40. */
     int ioBase();
 
     Cpu createCpu(Bus bus);

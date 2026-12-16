@@ -7,14 +7,15 @@ import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.IdentifierArgument;
-import net.minecraft.commands.suggestions.SuggestionProviders;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 /**
- * /minecorruption list | flash &lt;pos&gt; &lt;firmware&gt; | reboot &lt;pos&gt;.
+ * /minecorruption list | flash &lt;pos&gt; &lt;firmware&gt; | secret &lt;pos&gt; &lt;password&gt; | reboot &lt;pos&gt;.
  * For whoever builds the map: needs the same permission level as /setblock.
  */
 final class ModCommands {
@@ -35,6 +36,15 @@ final class ModCommands {
                                             return builder.buildFuture();
                                         }))
                                         .executes(ModCommands::flash))))
+                .then(Commands.literal("secret")
+                        .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                .then(Commands.argument("password", StringArgument.greedyString()).executes(context -> {
+                                    ComputerBlockEntity computer = computerAt(context);
+                                    if (computer == null) return 0;
+                                    computer.setSecret(StringArgument.getString(context, "password"));
+                                    context.getSource().sendSuccess(() -> Component.literal("Security module password set."), false);
+                                    return 1;
+                                }))))
                 .then(Commands.literal("reboot")
                         .then(Commands.argument("pos", BlockPosArgument.blockPos()).executes(context -> {
                             ComputerBlockEntity computer = computerAt(context);

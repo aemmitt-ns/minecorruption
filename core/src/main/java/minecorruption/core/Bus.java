@@ -4,12 +4,20 @@ import java.util.Arrays;
 
 /** Byte-addressed memory with devices mapped over it. Endianness is the CPU's business. */
 public final class Bus {
+    /** Vetoes RAM writes and instruction fetches by throwing {@link CpuFault}. Device registers are exempt. */
+    public interface Guard {
+        void checkWrite(int address);
+
+        void checkExecute(int address);
+    }
+
     private record Mapping(int base, int end, Device device) {}
 
     private final byte[] ram;
     private final int mask;
     private Mapping[] mappings = new Mapping[0];
     private int ioLo = Integer.MAX_VALUE, ioHi = -1;
+    private Guard guard;
 
     public Bus(int addressBits) {
         ram = new byte[1 << addressBits];
@@ -47,7 +55,17 @@ public final class Bus {
                 }
             }
         }
+        if (guard != null) guard.checkWrite(addr);
         ram[addr] = (byte) value;
+    }
+
+    public void setGuard(Guard guard) {
+        this.guard = guard;
+    }
+
+    /** A CPU calls this with the address of each instruction before fetching it. */
+    public void checkExecute(int addr) {
+        if (guard != null) guard.checkExecute(addr & mask);
     }
 
     /** Backing RAM, for snapshots. Device registers are not in here. */

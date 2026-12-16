@@ -174,16 +174,19 @@ public final class Msp430Cpu implements Cpu {
     @Override public void step() {
         int at = r[PC];
         if ((at & 1) != 0) throw new CpuFault("insn address unaligned");
-        int w = fetch();
-        boolean ok = switch (w >>> 12) {
-            case 0 -> false;
-            case 1 -> singleOperand(w);
-            case 2, 3 -> jump(w);
-            default -> doubleOperand(w);
-        };
-        if (!ok) {
-            r[PC] = at;
-            throw new CpuFault(String.format("illegal instruction %04x", w));
+        try {
+            bus.checkExecute(at);
+            int w = fetch();
+            boolean ok = switch (w >>> 12) {
+                case 0 -> false;
+                case 1 -> singleOperand(w);
+                case 2, 3 -> jump(w);
+                default -> doubleOperand(w);
+            };
+            if (!ok) throw new CpuFault(String.format("illegal instruction %04x", w));
+        } catch (CpuFault f) {
+            r[PC] = at;         // leave pc on the instruction that faulted, for the debugger
+            throw f;
         }
     }
 

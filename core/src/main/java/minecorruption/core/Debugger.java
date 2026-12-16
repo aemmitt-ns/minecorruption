@@ -23,7 +23,7 @@ public final class Debugger {
             read <addr> [n]   hex dump n bytes (default 40)
             dis [addr] [n]    disassemble n instructions (default 10, from pc)
             in <text>         answer an input prompt (\\xNN for raw bytes)   inhex <hex bytes>
-            io                show redstone ports
+            io                show redstone ports     rsin <face> <0-f>     pretend a signal arrives
             reset             power-cycle the machine
             """;
 
@@ -85,6 +85,12 @@ public final class Debugger {
                 case "in" -> input(InputText.parse(trimmed.length() > 2 ? trimmed.substring(3) : ""));
                 case "inhex" -> input(hex(trimmed.substring(5)));
                 case "io" -> io();
+                case "rsin" -> {
+                    int face = RedstonePort.FACES.indexOf(t[1].toLowerCase(Locale.ROOT));
+                    if (face < 0) throw new IllegalArgumentException("faces: " + String.join(" ", RedstonePort.FACES));
+                    m.redstone().setInput(face, value(t[2]));
+                    io();
+                }
                 case "reset" -> { m.reset(); status(); }
                 case "help", "?" -> out.append(HELP);
                 default -> line("unknown command; try help");

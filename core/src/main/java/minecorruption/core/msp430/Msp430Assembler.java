@@ -9,7 +9,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import minecorruption.core.Console;
 import minecorruption.core.Firmware;
+import minecorruption.core.Hsm;
+import minecorruption.core.Mpu;
 import minecorruption.core.RedstonePort;
+import minecorruption.core.Rng;
 
 /**
  * A small two-pass MSP430 assembler.
@@ -19,7 +22,7 @@ import minecorruption.core.RedstonePort;
  * Expressions are numbers, 'c' characters and symbols joined by + and -.
  * Directives: .org .word .byte .ascii .asciz .space .align .equ
  * <p>
- * The device registers (RS_IN_*, RS_OUT_*, CON_*) are predefined.
+ * The device registers (RS_IN_*, RS_OUT_*, CON_*, RNG, HSM_*, MPU_*) are predefined.
  */
 public final class Msp430Assembler {
     public static final class AsmException extends RuntimeException {
@@ -80,6 +83,15 @@ public final class Msp430Assembler {
         predefined.put("CON_LEN", con + Console.LEN);
         predefined.put("CON_CTL", con + Console.CTL);
         predefined.put("CON_CNT", con + Console.CNT);
+        predefined.put("RNG", ioBase + 0x20 + Rng.VALUE);
+        int hsm = ioBase + 0x30, mpu = ioBase + 0x40;
+        predefined.put("HSM_BUF", hsm + Hsm.BUF);
+        predefined.put("HSM_CTL", hsm + Hsm.CTL);
+        predefined.put("HSM_STATUS", hsm + Hsm.STATUS);
+        predefined.put("HSM_FACE", hsm + Hsm.FACE);
+        predefined.put("MPU_PAGE", mpu + Mpu.PAGE);
+        predefined.put("MPU_PERM", mpu + Mpu.PERM);
+        predefined.put("MPU_CTL", mpu + Mpu.CTL);
     }
 
     public Firmware assemble(String source) {
