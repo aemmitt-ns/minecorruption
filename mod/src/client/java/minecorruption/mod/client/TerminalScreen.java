@@ -292,7 +292,11 @@ public final class TerminalScreen extends Screen {
             char c = s.charAt(i);
             if (c == ' ') continue;
             String ch = String.valueOf(c);
-            g.text(font, ch, x + i * CELL_W + (CELL_W - font.width(ch)) / 2, y + 1, color, false);
+            // Centre narrow glyphs in their cell. A few (like @) are a pixel wider than the cell:
+            // let those hang over the left edge, where there is usually a space, so they
+            // don't touch the character that follows.
+            int spare = CELL_W - font.width(ch);
+            g.text(font, ch, x + i * CELL_W + (spare >= 0 ? spare / 2 : spare), y + 1, color, false);
         }
     }
 
