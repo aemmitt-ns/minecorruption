@@ -76,6 +76,15 @@ public class TerminalClientTest implements FabricClientGameTest {
         ctx.waitTicks(2);
         input.pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
         ctx.waitForScreen(TerminalScreen.class);
+        // a bigger window, where the game picks a larger GUI scale and the terminal shrinks its text to fit more columns
+        input.resizeWindow(1280, 720);
+        ctx.waitTicks(5);
+        int gui = ctx.computeOnClient(client -> client.getWindow().getGuiScale());
+        Minecorruption.LOG.info("terminal at 1280x720: GUI scale {}", gui);
+        type(ctx, "help");
+        ctx.takeScreenshot("5a-debugger-help-large-window");
+        input.resizeWindow(854, 480);
+        ctx.waitTicks(5);
         type(ctx, "dis main 4");
         type(ctx, "let pc = unlock");       // the cheat the mirror exists to contain
         type(ctx, "in x");

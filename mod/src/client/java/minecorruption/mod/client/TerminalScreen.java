@@ -20,7 +20,7 @@ import net.minecraft.network.chat.Component;
 public final class TerminalScreen extends Screen {
     private static final int CELL_W = 6, CELL_H = 10, PAD = 6, TITLE_H = 12;
     private static final int MARGIN_TOP = 14, MARGIN_BOTTOM = 46;    // the bottom margin keeps clear of the hotbar and hearts
-    private static final int MAX_COLS = 90, MAX_BUFFER = 64_000;
+    private static final int WANTED_COLS = 100, MAX_COLS = 132, MAX_BUFFER = 64_000;
     private static final int BACKGROUND = 0xD8000000, TITLE_BAR = 0xE0102010, BORDER = 0xFF2E8B3A;
     private static final int TEXT = 0xFF9EF7A6, DIM = 0xFF4F9E58, INPUT = 0xFFFFFFFF;
 
@@ -54,10 +54,29 @@ public final class TerminalScreen extends Screen {
 
     // ---- layout -------------------------------------------------------------
 
-    private int cols() { return Math.max(20, Math.min(MAX_COLS, (width - 40 - 2 * PAD) / CELL_W)); }
-    private int rows() { return Math.max(4, (height - MARGIN_TOP - MARGIN_BOTTOM - 2 * PAD - TITLE_H) / CELL_H); }
-    private int left() { return (width - (cols() * CELL_W + 2 * PAD)) / 2; }
-    private int top() { return MARGIN_TOP; }
+    /**
+     * How much to shrink the terminal's contents so that at least WANTED_COLS columns fit.
+     * Only whole-pixel sizes are used (k/guiScale), so the font stays sharp, and it never
+     * goes below half the normal GUI size, so it stays readable.
+     */
+    private float scale() {
+        int gui = Math.max(1, minecraft.getWindow().getGuiScale());
+        int smallest = (gui + 1) / 2;
+        for (int k = gui; k > smallest; k--) {
+            if (colsAt((float) k / gui) >= WANTED_COLS) return (float) k / gui;
+        }
+        return (float) smallest / gui;
+    }
+
+    private int colsAt(float scale) { return (int) ((width - 40) / scale - 2 * PAD) / CELL_W; }
+
+    // everything below is in the terminal's own (shrunk) units: screen units divided by scale()
+    private int cols() { return Math.max(20, Math.min(MAX_COLS, colsAt(scale()))); }
+    private int rows() {
+        return Math.max(4, ((int) ((height - MARGIN_TOP - MARGIN_BOTTOM) / scale()) - 2 * PAD - TITLE_H) / CELL_H);
+    }
+    private int left() { return ((int) (width / scale()) - (cols() * CELL_W + 2 * PAD)) / 2; }
+    private int top() { return (int) (MARGIN_TOP / scale()); }
 
     private List<String> lines() {
         int cols = cols();
@@ -82,6 +101,14 @@ public final class TerminalScreen extends Screen {
     @Override public void extractBackground(GuiGraphicsExtractor g) {}
 
     @Override public void extractRenderState(GuiGraphicsExtractor g) {
+        float scale = scale();
+        g.pose().pushMatrix();
+        g.pose().scale(scale, scale);
+        draw(g);
+        g.pose().popMatrix();
+    }
+
+    private void draw(GuiGraphicsExtractor g) {
         int cols = cols(), rows = rows(), x0 = left(), y0 = top();
         int x1 = x0 + cols * CELL_W + 2 * PAD, y1 = y0 + rows * CELL_H + 2 * PAD + TITLE_H;
 

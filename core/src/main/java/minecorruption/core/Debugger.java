@@ -14,17 +14,22 @@ import java.util.TreeMap;
  */
 public final class Debugger {
     private static final String HELP = """
-            c                 continue
-            s [n]             step n instructions (default 1)
-            b <addr>          set breakpoint          u <addr>   remove it
-            bl                list breakpoints
-            regs              show registers
-            let <reg> = <v>   set a register          let <addr> = <byte>   set a memory byte
-            read <addr> [n]   hex dump n bytes (default 40)
-            dis [addr] [n]    disassemble n instructions (default 10, from pc)
-            in <text>         answer an input prompt (\\xNN for raw bytes)   inhex <hex bytes>
-            io                show redstone ports     rsin <face> <0-f>     pretend a signal arrives
-            reset             power-cycle the machine
+            c                    continue
+            s [n]                step n instructions (default 1)
+            b <addr>             set a breakpoint
+            u <addr>             remove a breakpoint
+            bl                   list breakpoints
+            regs                 show registers
+            let <reg> = <value>  set a register
+            let <addr> = <byte>  set a byte of memory
+            read <addr> [n]      hex dump n bytes (default 40)
+            dis [addr] [n]       disassemble n instructions (default 10, from pc)
+            in <text>            answer an input prompt (\\xNN for a raw byte)
+            inhex <hex bytes>    answer an input prompt with raw bytes
+            io                   show the redstone ports
+            rsin <face> <0-f>    pretend a redstone signal arrives at a face
+            reset                power-cycle the machine
+            numbers are hex; names from the program work as addresses
             """;
 
     private final Machine m;
