@@ -23,7 +23,8 @@ import net.minecraft.server.packs.resources.Resource;
  * {@code .hints} file beside it: hints separated by lines of "---", given out by the debugger's hint command.
  */
 public final class FirmwareRegistry extends SimpleReloadListener<Map<Identifier, FirmwareRegistry.Entry>> {
-    public record Entry(Architecture arch, Firmware firmware, int hash) {}
+    /** {@code source} is the assembly text, for the in-game editor; null for firmware that arrived already built. */
+    public record Entry(Architecture arch, Firmware firmware, int hash, String source) {}
 
     private static final String ROOT = "minecorruption/firmware";
     private static volatile Map<Identifier, Entry> entries = Map.of();
@@ -72,7 +73,7 @@ public final class FirmwareRegistry extends SimpleReloadListener<Map<Identifier,
                     }
                 }
                 Identifier id = Identifier.fromNamespaceAndPath(file.getKey().getNamespace(), name);
-                found.put(id, new Entry(arch, firmware, Arrays.hashCode(bytes)));
+                found.put(id, new Entry(arch, firmware, Arrays.hashCode(bytes), parts[1].endsWith(".s") ? text : null));
             } catch (IOException | RuntimeException e) {
                 Minecorruption.LOG.error("Could not load firmware {}: {}", file.getKey(), e.getMessage());
             }

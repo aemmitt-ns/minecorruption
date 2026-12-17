@@ -34,7 +34,7 @@ public final class DebugSessions {
         debugger.setRunBudget(STEPS_PER_COMMAND);
         BlockPos pos = computer.getBlockPos();
         SESSIONS.put(player.getUUID(), new Session(pos, debugger));
-        Net.open(player, pos, true, "debugger: " + computer.firmwareId(),
+        Net.open(player, pos, true, "debugger: " + computer.title(),
                 "mirroring device to debugger for local analysis... done.\n"
                         + "this is a copy: nothing you do here reaches the real device.\n"
                         + "type help for commands.\n\n" + debugger.describe());

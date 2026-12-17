@@ -56,6 +56,15 @@ public class DedicatedServerTest implements FabricClientGameTest {
             ctx.waitTicks(10);
             check(signal(server) == before && before == 15, "a non-operator rebooted the lock: signal " + before + " -> " + signal(server));
 
+            // nor open the editor on a computer that is not theirs
+            server.runCommand("item replace entity @p weapon.mainhand with minecorruption:programmer");
+            ctx.waitTicks(10);
+            input.lookAt(COMPUTER);
+            ctx.waitTicks(2);
+            input.pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+            ctx.waitTicks(15);
+            check(ctx.computeOnClient(c -> c.gui.screen() == null), "the editor must not open for someone who does not own the computer");
+
             // the debugger, over the network
             server.runCommand("minecorruption reboot 1000 200 3");
             server.runCommand("item replace entity @p weapon.mainhand with minecorruption:debugger");

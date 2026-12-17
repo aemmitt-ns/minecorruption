@@ -315,6 +315,15 @@ class MachineTest {
         assertEquals("", v.stack().get(1).name());                       // "he": part of what was typed, not an address
         assertTrue(v.stack().stream().noneMatch(e -> e.value() < 0x200 && !e.name().isEmpty()), "small numbers are not addresses: " + v.stack());
         assertTrue(v.stack().stream().anyMatch(e -> e.address() == 0x43fe && e.name().equals("again+4")), v.stack().toString());
+
+        // the listing scrolls either way, and returns to the top of the stack when sp moves
+        d.exec("stackscroll 3");
+        assertEquals(0x43ec + 6, d.view(8, 2).stack().get(0).address());
+        d.exec("stackscroll -5");
+        assertEquals(0x43ec - 4, d.view(8, 2).stack().get(0).address());
+        d.exec("f");                                                     // back in main: sp has moved
+        assertEquals(0x43ee, d.machine().cpu().register(1));
+        assertEquals(0x43ee, d.view(8, 2).stack().get(0).address());
     }
 
     @Test void inputEscapes() {

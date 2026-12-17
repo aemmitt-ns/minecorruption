@@ -26,8 +26,20 @@ import minecorruption.core.Rng;
  */
 public final class Msp430Assembler {
     public static final class AsmException extends RuntimeException {
+        private final int line;
+
         public AsmException(String message) {
+            this(0, message);
+        }
+
+        public AsmException(int line, String message) {
             super(message);
+            this.line = line;
+        }
+
+        /** The source line the problem is on, counting from 1, or 0 if it is not about one line. */
+        public int line() {
+            return line;
         }
     }
 
@@ -103,7 +115,7 @@ public final class Msp430Assembler {
                 try {
                     line(lines[i]);
                 } catch (AsmException e) {
-                    throw new AsmException("line " + (i + 1) + ": " + e.getMessage() + "\n    " + lines[i].trim());
+                    throw new AsmException(i + 1, "line " + (i + 1) + ": " + e.getMessage() + "\n    " + lines[i].trim());
                 }
             }
         }

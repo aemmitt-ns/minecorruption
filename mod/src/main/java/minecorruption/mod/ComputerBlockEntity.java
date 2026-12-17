@@ -7,14 +7,21 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Set;
 import java.util.UUID;
+import minecorruption.core.Architecture;
+import minecorruption.core.Architectures;
+import minecorruption.core.Firmware;
 import minecorruption.core.Host;
 import minecorruption.core.InputText;
 import minecorruption.core.Machine;
+import minecorruption.core.msp430.Msp430Assembler;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.Permissions;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -31,6 +38,9 @@ public final class ComputerBlockEntity extends BlockEntity {
 
     private Identifier firmwareId = Minecorruption.id("tutorial");
     private String secret = "";           // the security module's password; never part of the machine's memory
+    private UUID owner;                   // who placed it; null if a command did
+    private String source;                // a program written in the in-game editor; null while running datapack firmware
+    private String sourceHints = "";
     private Machine machine;
     private int firmwareHash;
     private byte[] savedState;            // loaded from disk, waiting for the machine to be built
@@ -58,10 +68,21 @@ public final class ComputerBlockEntity extends BlockEntity {
     /** The live machine, built on first use. Null on the client, or if the firmware isn't in any datapack. */
     public Machine machine() {
         if (machine == null && level != null && !level.isClientSide()) {
-            FirmwareRegistry.Entry entry = FirmwareRegistry.get(firmwareId);
-            if (entry == null) return null;
-            machine = new Machine(entry.arch(), entry.firmware());
-            firmwareHash = entry.hash();
+            if (source != null) {
+                try {
+                    Architecture arch = Architectures.get(SOURCE_ARCH);
+                    machine = new Machine(arch, arch.assemble(source).withHints(Firmware.parseHints(sourceHints)));
+                } catch (RuntimeException e) {      // it assembled when it was saved, so this means the assembler changed
+                    Minecorruption.LOG.warn("Stored program at {} no longer assembles: {}", worldPosition, e.getMessage());
+                    return null;
+                }
+                firmwareHash = 31 * source.hashCode() + sourceHints.hashCode();
+            } else {
+                FirmwareRegistry.Entry entry = FirmwareRegistry.get(firmwareId);
+                if (entry == null) return null;
+                machine = new Machine(entry.arch(), entry.firmware());
+                firmwareHash = entry.hash();
+            }
             if (savedState != null && savedHash == firmwareHash) {
                 try {
                     machine.restore(savedState);
@@ -81,6 +102,113 @@ public final class ComputerBlockEntity extends BlockEntity {
 
     public Identifier firmwareId() {
         return firmwareId;
+    }
+
+    /** What this computer is running, for window titles. */
+    public String title() {
+        return source != null ? "custom program" : firmwareId.toString();
+    }
+
+    // ---- ownership and the in-game editor --------------------------------------
+
+    private static final String SOURCE_ARCH = "msp430";
+    public static final int MAX_SOURCE = 24_000, MAX_HINTS = 4_000, MAX_SECRET = 64;
+
+    /** A starting point for someone writing their first program. */
+    private static final String TEMPLATE = """
+            ; My lock. F5 assembles this and loads it into the computer.
+            ; In the debugger, "help asm" explains the instructions.
+
+                    .org  0x4400
+            start:  mov   #0x4400, sp
+            again:  mov   #ask, r15
+                    call  #puts
+                    mov   #0x2000, r15          ; where the answer is stored
+                    mov   #0x20, r14            ; the most characters to accept
+                    call  #gets
+                    cmp.b #'7', &0x2000         ; is the first character a 7?
+                    jnz   again
+                    mov.b #15, &RS_OUT_BACK     ; yes: signal on, out of the back
+                    bis   #0x10, sr             ; and stop
+
+            ; print the text r15 points at
+            puts:   mov.b @r15+, r14
+                    tst.b r14
+                    jz    pdone
+                    mov.b r14, &CON_TX
+                    jmp   puts
+            pdone:  ret
+
+            ; wait for a line: r15 = where to put it, r14 = most characters
+            gets:   mov   r15, &CON_BUF
+                    mov   r14, &CON_LEN
+                    mov.b #1, &CON_CTL
+                    ret
+
+            ask:    .asciz "What is the magic number?\\n"
+
+                    .org  0xfffe
+                    .word start
+            """;
+
+    /** Records who placed the block. Only they, or an operator, may reprogram it or read its source. */
+    public void claim(UUID player) {
+        owner = player;
+        setChanged();
+    }
+
+    boolean mayProgram(ServerPlayer player) {
+        return player.getUUID().equals(owner) || player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
+    }
+
+    void openEditor(ServerPlayer player) {
+        if (!mayProgram(player)) {
+            player.sendSystemMessage(Component.literal("This computer belongs to someone else."));
+            return;
+        }
+        String text = source;
+        if (text == null) {
+            FirmwareRegistry.Entry entry = FirmwareRegistry.get(firmwareId);
+            // the default tutorial is not what someone opening the editor wants to edit: give them a starting point
+            text = entry == null || entry.source() == null || firmwareId.equals(Minecorruption.id("tutorial")) ? TEMPLATE : entry.source();
+        }
+        String hints = source != null ? sourceHints : "";
+        ServerPlayNetworking.send(player, new Net.OpenEditor(worldPosition, title(), text, hints, secret));
+    }
+
+    /** Assembles a program from the editor and, if it is sound, installs and starts it. */
+    void program(ServerPlayer player, String text, String hints, String password) {
+        if (!mayProgram(player) || !isNear(player)) return;
+        if (text.length() > MAX_SOURCE || hints.length() > MAX_HINTS || password.length() > MAX_SECRET) {
+            ServerPlayNetworking.send(player, new Net.EditorResult(worldPosition, false, 0, "Too long to store."));
+            return;
+        }
+        Firmware built;
+        try {
+            built = Architectures.get(SOURCE_ARCH).assemble(text);
+        } catch (Msp430Assembler.AsmException e) {
+            ServerPlayNetworking.send(player, new Net.EditorResult(worldPosition, false, e.line(), e.getMessage().lines().findFirst().orElse("error")));
+            return;
+        } catch (RuntimeException e) {
+            ServerPlayNetworking.send(player, new Net.EditorResult(worldPosition, false, 0, "Could not assemble: " + e.getMessage()));
+            return;
+        }
+        int size = 0, vector = 1 << Architectures.get(SOURCE_ARCH).addressBits();
+        boolean hasVector = false;
+        for (Firmware.Segment segment : built.segments()) {
+            size += segment.data().length;
+            hasVector |= segment.address() <= vector - 2 && segment.address() + segment.data().length >= vector;
+        }
+        if (!hasVector) {
+            ServerPlayNetworking.send(player, new Net.EditorResult(worldPosition, false, 0,
+                    "Nothing says where to start. End with:  .org 0xfffe  and  .word start"));
+            return;
+        }
+        source = text;
+        sourceHints = hints;
+        secret = password;
+        restart();
+        ServerPlayNetworking.send(player, new Net.EditorResult(worldPosition, true, 0, "Assembled " + size + " bytes and started."));
     }
 
     void serverTick() {
@@ -152,7 +280,7 @@ public final class ComputerBlockEntity extends BlockEntity {
     void openTerminal(ServerPlayer player) {
         viewers.add(player.getUUID());
         String text = machine() == null ? "[no firmware named " + firmwareId + " is loaded]\n" : log.toString();
-        Net.open(player, worldPosition, false, firmwareId.toString(), text);
+        Net.open(player, worldPosition, false, title(), text);
     }
 
     void closeTerminal(ServerPlayer player) {
@@ -183,13 +311,20 @@ public final class ComputerBlockEntity extends BlockEntity {
         outputsChanged = true;
         log.setLength(0);
         unsent.setLength(0);
-        for (ServerPlayer viewer : onlineViewers()) Net.open(viewer, worldPosition, false, firmwareId.toString(), "");
+        for (ServerPlayer viewer : onlineViewers()) Net.open(viewer, worldPosition, false, title(), "");
         setChanged();
     }
 
     /** Installs different firmware and starts it. */
     void flash(Identifier id) {
         firmwareId = id;
+        source = null;
+        sourceHints = "";
+        restart();
+    }
+
+    /** Throws the current machine away and starts whatever this computer is now set to run. */
+    private void restart() {
         machine = null;
         savedState = null;
         stopAnnounced = false;
@@ -244,6 +379,11 @@ public final class ComputerBlockEntity extends BlockEntity {
         out.putString("firmware", firmwareId.toString());
         out.putString("log", log.toString());
         out.putString("secret", secret);
+        if (owner != null) out.putString("owner", owner.toString());
+        if (source != null) {
+            out.putString("source", source);
+            out.putString("source_hints", sourceHints);
+        }
         if (machine != null) {
             out.putInt("firmware_hash", firmwareHash);
             out.store("state", Codec.BYTE_BUFFER, ByteBuffer.wrap(machine.snapshot()));
@@ -260,6 +400,13 @@ public final class ComputerBlockEntity extends BlockEntity {
         log.setLength(0);
         log.append(in.getStringOr("log", ""));
         secret = in.getStringOr("secret", "");
+        try {
+            owner = in.getString("owner").map(UUID::fromString).orElse(null);
+        } catch (IllegalArgumentException e) {
+            owner = null;
+        }
+        source = in.getString("source").orElse(null);
+        sourceHints = in.getStringOr("source_hints", "");
         savedHash = in.getIntOr("firmware_hash", 0);
         savedState = in.read("state", Codec.BYTE_BUFFER).map(buffer -> {
             byte[] bytes = new byte[buffer.remaining()];

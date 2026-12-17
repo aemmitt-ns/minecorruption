@@ -26,7 +26,7 @@ Type `help` at the prompt.
 
 ## In the game
 
-- **Lock Computer** block and **Debugger** item, both in the creative Redstone tab.
+- **Lock Computer** block, **Debugger** and **Programmer** items, all in the creative Redstone tab.
 - Right-click the computer for its terminal. Type a line and press Enter; `\xNN` enters a raw byte.
 - Right-click it holding the debugger for a debugger on a private copy of the machine.
   Nothing done there reaches the real block.
@@ -36,12 +36,19 @@ Type `help` at the prompt.
   word changes. F5 runs, F7
   steps, F8 steps over a call, F9 runs to the end of the routine, Enter alone repeats the
   last command, and clicking a line of code toggles a breakpoint. The mouse wheel scrolls
-  whichever pane it is over: code, memory or the console. On a small window it is a
+  whichever pane it is over: code, memory, the stack or the console. On a small window it is a
   plain terminal with the same commands (`help` lists them). `help asm` is a short guide to
   reading MSP430 assembly; F6 hides the panes to give long output like that the whole window.
 - Up and Down recall earlier lines, and the history survives closing the terminal (until you
   quit the game). Answers you try in the debugger with `in` or `inhex` are added to the real
   terminal's history, so once an input works on the copy it is Up, Enter at the real lock.
+- Right-click a computer you placed holding the **Programmer** to write its program in the
+  game. The editor has three pages (F6): the assembly source, the hints for the debugger's
+  `hint` command, and the security module's password. F5 assembles and installs; a mistake
+  is reported with its line, and the cursor goes there. A new computer opens on a small
+  working starter program. The program is saved with the block.
+- Whoever places a computer owns it. Only the owner, or an operator, can open the editor on
+  it (and so read its source). Anyone can use its terminal or debug it.
 - Every face reads and emits redstone. Faces are relative to the screen: front, back,
   left and right (as you look at the screen), top, bottom.
 - The CPU runs 2,000 instructions per game tick. Machine state is saved with the world.

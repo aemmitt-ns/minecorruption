@@ -33,6 +33,12 @@ public final class ModContent {
     public static final Item DEBUGGER = Registry.register(BuiltInRegistries.ITEM, DEBUGGER_KEY,
             new Item(new Item.Properties().setId(DEBUGGER_KEY).stacksTo(1)));
 
+    private static final ResourceKey<Item> PROGRAMMER_KEY = ResourceKey.create(Registries.ITEM, Minecorruption.id("programmer"));
+
+    /** Held while clicking a computer you own to open its program in the editor. */
+    public static final Item PROGRAMMER = Registry.register(BuiltInRegistries.ITEM, PROGRAMMER_KEY,
+            new Item(new Item.Properties().setId(PROGRAMMER_KEY).stacksTo(1)));
+
     public static final BlockEntityType<ComputerBlockEntity> COMPUTER_ENTITY = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, Minecorruption.id("computer"),
             FabricBlockEntityTypeBuilder.create(ComputerBlockEntity::new, COMPUTER).build());
@@ -43,6 +49,7 @@ public final class ModContent {
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.REDSTONE_BLOCKS).register(output -> {
             output.accept(COMPUTER_ITEM);
             output.accept(DEBUGGER);
+            output.accept(PROGRAMMER);
         });
     }
 }

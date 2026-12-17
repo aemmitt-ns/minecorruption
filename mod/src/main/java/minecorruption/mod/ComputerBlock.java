@@ -7,6 +7,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -26,7 +27,8 @@ import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.phys.BlockHitResult;
 
 /**
- * The computer. Click it to use its terminal; click it holding a debugger to analyse a copy.
+ * The computer. Click it to use its terminal; click it holding a debugger to analyse a copy,
+ * or holding a programmer (if it is yours) to write its program.
  * Every face both reads and emits redstone, under the firmware's control.
  */
 public final class ComputerBlock extends Block implements EntityBlock {
@@ -59,6 +61,13 @@ public final class ComputerBlock extends Block implements EntityBlock {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
     }
 
+    /** Whoever places a computer owns it: only they (or an operator) can reprogram it or read its source. */
+    @Override public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
+        if (placer instanceof ServerPlayer player && level.getBlockEntity(pos) instanceof ComputerBlockEntity computer) {
+            computer.claim(player.getUUID());
+        }
+    }
+
     @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new ComputerBlockEntity(pos, state);
     }
@@ -70,9 +79,11 @@ public final class ComputerBlock extends Block implements EntityBlock {
 
     @Override protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
             Player player, InteractionHand hand, BlockHitResult hit) {
-        if (!stack.is(ModContent.DEBUGGER)) return InteractionResult.TRY_WITH_EMPTY_HAND;
+        boolean debugger = stack.is(ModContent.DEBUGGER), programmer = stack.is(ModContent.PROGRAMMER);
+        if (!debugger && !programmer) return InteractionResult.TRY_WITH_EMPTY_HAND;
         if (player instanceof ServerPlayer sp && level.getBlockEntity(pos) instanceof ComputerBlockEntity computer) {
-            DebugSessions.open(sp, computer);
+            if (debugger) DebugSessions.open(sp, computer);
+            else computer.openEditor(sp);
         }
         return InteractionResult.SUCCESS;
     }

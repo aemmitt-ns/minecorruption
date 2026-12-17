@@ -47,6 +47,40 @@ public final class Net {
         @Override public Type<View> type() { return TYPE; }
     }
 
+    /** Server to client: open the program editor on a computer the player may program. */
+    public record OpenEditor(BlockPos pos, String title, String source, String hints, String secret) implements CustomPacketPayload {
+        public static final Type<OpenEditor> TYPE = new Type<>(Minecorruption.id("open_editor"));
+        public static final StreamCodec<ByteBuf, OpenEditor> CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, OpenEditor::pos, ByteBufCodecs.STRING_UTF8, OpenEditor::title,
+                ByteBufCodecs.stringUtf8(ComputerBlockEntity.MAX_SOURCE), OpenEditor::source,
+                ByteBufCodecs.stringUtf8(ComputerBlockEntity.MAX_HINTS), OpenEditor::hints,
+                ByteBufCodecs.stringUtf8(ComputerBlockEntity.MAX_SECRET), OpenEditor::secret, OpenEditor::new);
+
+        @Override public Type<OpenEditor> type() { return TYPE; }
+    }
+
+    /** Client to server: assemble this and, if it is sound, install it. */
+    public record SaveProgram(BlockPos pos, String source, String hints, String secret) implements CustomPacketPayload {
+        public static final Type<SaveProgram> TYPE = new Type<>(Minecorruption.id("save_program"));
+        public static final StreamCodec<ByteBuf, SaveProgram> CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, SaveProgram::pos,
+                ByteBufCodecs.stringUtf8(ComputerBlockEntity.MAX_SOURCE), SaveProgram::source,
+                ByteBufCodecs.stringUtf8(ComputerBlockEntity.MAX_HINTS), SaveProgram::hints,
+                ByteBufCodecs.stringUtf8(ComputerBlockEntity.MAX_SECRET), SaveProgram::secret, SaveProgram::new);
+
+        @Override public Type<SaveProgram> type() { return TYPE; }
+    }
+
+    /** Server to client: what happened to a SaveProgram. {@code line} is the source line at fault, or 0. */
+    public record EditorResult(BlockPos pos, boolean ok, int line, String message) implements CustomPacketPayload {
+        public static final Type<EditorResult> TYPE = new Type<>(Minecorruption.id("editor_result"));
+        public static final StreamCodec<ByteBuf, EditorResult> CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, EditorResult::pos, ByteBufCodecs.BOOL, EditorResult::ok,
+                ByteBufCodecs.VAR_INT, EditorResult::line, ByteBufCodecs.STRING_UTF8, EditorResult::message, EditorResult::new);
+
+        @Override public Type<EditorResult> type() { return TYPE; }
+    }
+
     /** Client to server: the player pressed Enter. */
     public record Input(BlockPos pos, boolean debugger, String line) implements CustomPacketPayload {
         public static final Type<Input> TYPE = new Type<>(Minecorruption.id("input"));
@@ -72,6 +106,10 @@ public final class Net {
         PayloadTypeRegistry.clientboundPlay().register(Open.TYPE, Open.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Output.TYPE, Output.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(View.TYPE, View.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(OpenEditor.TYPE, OpenEditor.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(EditorResult.TYPE, EditorResult.CODEC);
+        // a whole program is bigger than an ordinary client-to-server message may be
+        PayloadTypeRegistry.serverboundPlay().registerLarge(SaveProgram.TYPE, SaveProgram.CODEC, 200_000);
         PayloadTypeRegistry.serverboundPlay().register(Input.TYPE, Input.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(Close.TYPE, Close.CODEC);
 
@@ -82,6 +120,13 @@ public final class Net {
             } else if (player.level().isLoaded(payload.pos())
                     && player.level().getBlockEntity(payload.pos()) instanceof ComputerBlockEntity computer) {
                 computer.terminalInput(player, payload.line());
+            }
+        });
+        ServerPlayNetworking.registerGlobalReceiver(SaveProgram.TYPE, (payload, context) -> {
+            ServerPlayer player = context.player();
+            if (player.level().isLoaded(payload.pos())
+                    && player.level().getBlockEntity(payload.pos()) instanceof ComputerBlockEntity computer) {
+                computer.program(player, payload.source(), payload.hints(), payload.secret());
             }
         });
         ServerPlayNetworking.registerGlobalReceiver(Close.TYPE, (payload, context) -> {

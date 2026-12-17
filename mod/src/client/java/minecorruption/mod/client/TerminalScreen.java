@@ -8,7 +8,6 @@ import minecorruption.core.RedstonePort;
 import minecorruption.mod.Net;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -18,15 +17,10 @@ import net.minecraft.network.chat.Component;
 /**
  * A translucent black terminal over the world. It knows nothing about machines:
  * the server sends text, and each line typed here is sent back.
- * Characters are drawn on a fixed grid so hex dumps and disassembly line up.
+ * With a debugger view it also draws panes of code, registers, memory and stack.
  */
-public final class TerminalScreen extends Screen {
-    private static final int CELL_W = 6, CELL_H = 10, PAD = 6, TITLE_H = 12;
-    private static final int MARGIN_TOP = 14, MARGIN_BOTTOM = 46;    // the bottom margin keeps clear of the hotbar and hearts
-    private static final int WANTED_COLS = 90, SIDE_MARGIN = 16, MAX_COLS = 132, MAX_BUFFER = 64_000;
-    private static final int BACKGROUND = 0xD8000000, TITLE_BAR = 0xE0102010, BORDER = 0xFF2E8B3A;
-    private static final int TEXT = 0xFF9EF7A6, DIM = 0xFF4F9E58, INPUT = 0xFFFFFFFF;
-    private static final int CHANGED = 0xFFFFE066, ALERT = 0xFFFF5C5C, NAME = 0xFF7FD6FF, CURRENT_LINE = 0xFF14401C;
+public final class TerminalScreen extends GridScreen {
+    private static final int MAX_BUFFER = 64_000;
 
     private final BlockPos pos;
     private final boolean debugger;
@@ -98,32 +92,6 @@ public final class TerminalScreen extends Screen {
 
     // ---- layout -------------------------------------------------------------
 
-    /**
-     * How much to shrink the terminal's contents so that at least WANTED_COLS columns fit.
-     * Only whole-pixel sizes are used (k/guiScale), so the font stays sharp, and it never
-     * goes below half the normal GUI size, so it stays readable.
-     */
-    private float scale() {
-        int gui = Math.max(1, minecraft.getWindow().getGuiScale());
-        int smallest = (gui + 1) / 2, chosen = smallest;
-        for (int k = gui; k > smallest; k--) {
-            if (colsAt((float) k / gui) >= WANTED_COLS) {
-                chosen = k;
-                break;
-            }
-        }
-        return (float) chosen / gui;
-    }
-
-    private int colsAt(float scale) { return (int) ((width - SIDE_MARGIN) / scale - 2 * PAD) / CELL_W; }
-
-    // everything below is in the terminal's own (shrunk) units: screen units divided by scale()
-    private int cols() { return Math.max(20, Math.min(MAX_COLS, colsAt(scale()))); }
-    private int rows() {
-        return Math.max(4, ((int) ((height - MARGIN_TOP - MARGIN_BOTTOM) / scale()) - 2 * PAD - TITLE_H) / CELL_H);
-    }
-    private int left() { return ((int) (width / scale()) - (cols() * CELL_W + 2 * PAD)) / 2; }
-    private int top() { return (int) (MARGIN_TOP / scale()); }
 
     private List<String> lines() {
         int cols = cols();
@@ -144,18 +112,7 @@ public final class TerminalScreen extends Screen {
 
     // ---- drawing ------------------------------------------------------------
 
-    /** The world stays visible behind the terminal: no blur, no dimming. */
-    @Override public void extractBackground(GuiGraphicsExtractor g) {}
-
-    @Override public void extractRenderState(GuiGraphicsExtractor g) {
-        float scale = scale();
-        g.pose().pushMatrix();
-        g.pose().scale(scale, scale);
-        draw(g);
-        g.pose().popMatrix();
-    }
-
-    private void draw(GuiGraphicsExtractor g) {
+    @Override protected void draw(GuiGraphicsExtractor g) {
         int cols = cols(), rows = rows(), x0 = left(), y0 = top();
         int x1 = x0 + cols * CELL_W + 2 * PAD, y1 = y0 + rows * CELL_H + 2 * PAD + TITLE_H;
         boolean panes = panes();
@@ -196,10 +153,6 @@ public final class TerminalScreen extends Screen {
     // ---- debugger panes -----------------------------------------------------
 
     private static final int SIDE_COLS = 22, MIN_PANE_COLS = 88, MIN_PANE_ROWS = 18;
-
-    private static String clip(String s, int width) {
-        return s.length() > width ? s.substring(0, width) : s;
-    }
 
     /** The faces carrying a signal, as "back 15 top 3", or "-" if none are. */
     private static String ports(int[] levels) {
@@ -314,33 +267,7 @@ public final class TerminalScreen extends Screen {
         return consoleTop + 1;
     }
 
-    private void row(GuiGraphicsExtractor g, String s, int x, int y, int color) {
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (c == ' ') continue;
-            String ch = String.valueOf(c);
-            // Centre narrow glyphs in their cell. A few (like @) are a pixel wider than the cell:
-            // let those hang over the left edge, where there is usually a space, so they
-            // don't touch the character that follows.
-            int spare = CELL_W - font.width(ch);
-            g.text(font, ch, x + i * CELL_W + (spare >= 0 ? spare / 2 : spare), y + 1, color, false);
-        }
-    }
-
     // ---- input --------------------------------------------------------------
-
-    /**
-     * Typed characters only arrive while the game has text input switched on, which it
-     * normally does for a focused text box. This screen has none, so it asks for itself.
-     */
-    @Override protected void init() {
-        minecraft.onTextInputFocusChange(this, true);
-    }
-
-    @Override public void removed() {
-        minecraft.onTextInputFocusChange(this, false);
-        super.removed();
-    }
 
     @Override public boolean charTyped(CharacterEvent event) {
         int c = event.codepoint();
@@ -462,6 +389,10 @@ public final class TerminalScreen extends Screen {
                 ClientPlayNetworking.send(new Net.Input(pos, true, "@scroll " + -notches));
                 return true;
             }
+            if (!leftSide && row >= 4 + (view.registers().length + 1) / 2) {       // the stack, under the registers
+                ClientPlayNetworking.send(new Net.Input(pos, true, "@stackscroll " + -notches));
+                return true;
+            }
             if (leftSide && row >= memTop && row <= memTop + memoryRows()) {
                 // moving the memory window is the server's job; "@" asks it to do so without echoing anything
                 int base = (view.memoryBase() - notches * 16) & 0xFFFF;
@@ -478,7 +409,4 @@ public final class TerminalScreen extends Screen {
         super.onClose();
     }
 
-    @Override public boolean isPauseScreen() {
-        return false;
-    }
 }

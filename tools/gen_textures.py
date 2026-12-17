@@ -168,4 +168,28 @@ for screen in SCREENS:
                 variant["y"] = turn
             variants[f"facing={facing},powered={'true' if powered == 'on' else 'false'},screen={screen}"] = variant
 (ASSETS / "blockstates/computer.json").write_text(json.dumps({"variants": variants}, indent=2) + "\n")
+
+# the programmer: a small handheld with a screen and keys
+png(OUT / "item/programmer.png", art([
+    "................",
+    "..############..",
+    ".#++++++++++++#.",
+    ".#+kkkkkkkkkk+#.",
+    ".#+kgkgggkkkk+#.",
+    ".#+kkkkkkkkkk+#.",
+    ".#+kdddkddkkk+#.",
+    ".#+kkkkkkkkkk+#.",
+    ".#++++++++++++#.",
+    ".#-o-o-o-o-o-##.",
+    ".#o-o-o-o-o-o##.",
+    ".#-o-o-o-o-o-##.",
+    ".#############-.",
+    "..------------..",
+    "................",
+    "................",
+], CASE))
+(ASSETS / "models/item/programmer.json").write_text(json.dumps({
+    "parent": "minecraft:item/generated", "textures": {"layer0": "minecorruption:item/programmer"}}, indent=2) + "\n")
+(ASSETS / "items/programmer.json").write_text(json.dumps({
+    "model": {"type": "minecraft:model", "model": "minecorruption:item/programmer"}}) + "\n")
 print("wrote textures, models and blockstates under", ASSETS)

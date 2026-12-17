@@ -1,4 +1,5 @@
 {
   "block.minecorruption.computer": "Lock Computer",
-  "item.minecorruption.debugger": "Debugger"
+  "item.minecorruption.debugger": "Debugger",
+  "item.minecorruption.programmer": "Programmer"
 }

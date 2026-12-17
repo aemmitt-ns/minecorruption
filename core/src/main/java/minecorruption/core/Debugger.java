@@ -55,6 +55,8 @@ public final class Debugger {
     private int nextHint;
     private Integer codeTop;             // null: the code listing follows the program counter
     private int codeTopPc = -1;          // where pc was when the listing was last moved by hand
+    private int stackShift;              // words the stack listing is scrolled away from the stack pointer
+    private int stackShiftSp = -1;       // where sp was when it was scrolled
     private Integer memoryBase;          // null: the memory pane follows the stack pointer
 
     public Debugger(Machine machine) {
@@ -118,7 +120,7 @@ public final class Debugger {
                     m.syncWatches();
                 }
                 case "stack" -> {
-                    for (DebugView.StackEntry e : stack(t.length > 1 ? Integer.parseInt(t[1]) : 8)) {
+                    for (DebugView.StackEntry e : stack(t.length > 1 ? Integer.parseInt(t[1]) : 8, 0)) {
                         line(String.format("%s%s  %04x  %s", e.address() == m.cpu().register(1) ? "> " : "  ", addr(e.address()), e.value(), e.name()));
                     }
                 }
@@ -132,6 +134,10 @@ public final class Debugger {
                 case "mem" -> memoryBase = t.length > 1 ? value(t[1]) & ~0xF : null;
                 case "code" -> pinCode(t.length > 1 ? value(t[1]) : null);
                 case "scroll" -> pinCode(moved(listingTop(), Integer.parseInt(t[1])));
+                case "stackscroll" -> {
+                    stackShift += Integer.parseInt(t[1]);
+                    stackShiftSp = m.cpu().register(1);
+                }
                 case "b", "break" -> { m.breakpoints().add(value(t[1])); line("breakpoint at " + addr(value(t[1]))); }
                 case "u", "unbreak" -> line(m.breakpoints().remove(value(t[1])) ? "removed" : "no breakpoint there");
                 case "bl" -> {
@@ -247,9 +253,9 @@ public final class Debugger {
     }
 
     /** The top {@code count} words of the stack, each named if it points into the program. */
-    private List<DebugView.StackEntry> stack(int count) {
+    private List<DebugView.StackEntry> stack(int count, int shift) {
         List<DebugView.StackEntry> entries = new java.util.ArrayList<>();
-        int sp = m.cpu().register(1) & ~1, mask = m.bus().size() - 1;
+        int sp = (m.cpu().register(1) & ~1) + 2 * shift, mask = m.bus().size() - 1;
         // only values that point into the program get a name: constants and device addresses are not places in it
         Integer first = labels.ceilingKey(m.architecture().ioBase() + 0x100);
         int low = first == null ? 0 : first, high = first == null ? -1 : labels.lastKey();
@@ -310,6 +316,7 @@ public final class Debugger {
 
         List<DebugView.Line> code = new java.util.ArrayList<>();
         if (pc != codeTopPc) codeTop = null;        // the program moved: go back to following it
+        if (registers.length > 1 && registers[1] != stackShiftSp) stackShift = 0;     // and likewise the stack
         int a = listingTop();
         for (int i = 0; i < codeLines; i++) {
             Disassembler.Insn insn = disasm.decode(m.bus(), a);
@@ -336,7 +343,7 @@ public final class Debugger {
             default -> m.breakpoints().contains(pc) ? "at breakpoint" : "stopped";
         };
         return new DebugView(status, pc, cpu.registerNames(), registers, (cpu.registerBits() + 3) / 4, cpu.flags(),
-                code, base, memory, rsIn, rsOut, stack, stack(16));
+                code, base, memory, rsIn, rsOut, stack, stack(16, stackShift));
     }
 
     private static final int CONTEXT_LINES = 4;
