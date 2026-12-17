@@ -14,7 +14,7 @@ import net.minecraft.network.chat.Component;
 
 /**
  * The program editor: three pages (the assembly source, the level's hints, and the
- * security module's password) and one key to assemble and install. The server does
+ * security module's password) and one key, or button, to assemble and install. The server does
  * the assembling and answers with a result, which is shown on the bottom line.
  */
 public final class EditorScreen extends GridScreen {
@@ -59,7 +59,7 @@ public final class EditorScreen extends GridScreen {
     private final Doc[] docs;
     private int page;
     private boolean modified, closeArmed;
-    private String status = "F5 assembles and installs. F6 changes page.";
+    private String status = "Install (F5) assembles the program and puts it on the computer.";
     private boolean statusIsError;
 
     public EditorScreen(BlockPos pos, String title, String source, String hints, String secret) {
@@ -92,6 +92,7 @@ public final class EditorScreen extends GridScreen {
     public String status() { return status; }
     public boolean statusIsError() { return statusIsError; }
     public int cursorLine() { return docs[page].row + 1; }
+    public int page() { return page; }
 
     // ---- drawing ------------------------------------------------------------
 
@@ -140,8 +141,36 @@ public final class EditorScreen extends GridScreen {
 
         String hint = page == 1 ? "Hints for the debugger's hint command. Separate them with a line of ---"
                 : page == 2 ? "What the security module checks against (HSM registers). Leave empty if unused." : "";
-        String bottom = closeArmed ? "Changes not installed. Esc again to discard them, F5 to install." : !hint.isEmpty() && !statusIsError ? hint : status;
+        String bottom = closeArmed ? "Changes not installed. Close again to discard them, or Install (F5) to keep them." : !hint.isEmpty() && !statusIsError ? hint : status;
         row(g, clip(bottom, cols), gx, gy + (rows() - 1) * CELL_H, statusIsError || closeArmed ? ALERT : DIM);
+        drawButtons(g);
+    }
+
+    // ---- the row of buttons under the window ---------------------------------
+
+    private static final String[] BUTTONS = {"Install", "Source", "Hints", "Password", "Close"};
+    @Override protected String[] buttonLabels() { return BUTTONS; }
+
+    /** The page being shown stays lit. */
+    @Override protected boolean buttonLit(int index) { return index - 1 == page; }
+
+    @Override protected void pressButton(int index) {
+        if (index == 0) install();
+        else if (index == BUTTONS.length - 1) close();
+        else page = index - 1;
+    }
+
+    private void install() {
+        closeArmed = false;
+        status = "Assembling...";
+        statusIsError = false;
+        ClientPlayNetworking.send(new Net.SaveProgram(pos, docs[0].text(), docs[1].text(), docs[2].text()));
+    }
+
+    /** Unsaved changes get a second chance: the first try only warns. */
+    private void close() {
+        if (modified && !closeArmed) closeArmed = true;
+        else onClose();
     }
 
     /** Where a line's comment begins (a ; outside quotes), or its length if it has none. */
@@ -210,16 +239,10 @@ public final class EditorScreen extends GridScreen {
         int page_ = Math.max(1, textRows() - 1);
         switch (event.key()) {
             case InputConstants.KEY_ESCAPE -> {
-                if (modified && !closeArmed) closeArmed = true;
-                else onClose();
+                close();
                 return true;
             }
-            case InputConstants.KEY_F5 -> {
-                closeArmed = false;
-                status = "Assembling...";
-                statusIsError = false;
-                ClientPlayNetworking.send(new Net.SaveProgram(pos, docs[0].text(), docs[1].text(), docs[2].text()));
-            }
+            case InputConstants.KEY_F5 -> install();
             case InputConstants.KEY_F6 -> page = (page + 1) % PAGES.length;
             case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> {
                 if (!doc.singleLine) {
@@ -267,8 +290,9 @@ public final class EditorScreen extends GridScreen {
         return true;
     }
 
-    /** A click puts the cursor there. */
+    /** Clicking a button presses it; a click in the text puts the cursor there. */
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (clickButton(event)) return true;
         float scale = scale();
         int x = (int) (event.x() / scale) - left() - PAD, y = (int) (event.y() / scale) - top() - TITLE_H - PAD;
         int r = Math.floorDiv(y, CELL_H) - 1, c = Math.floorDiv(x, CELL_W) - GUTTER;

@@ -36,7 +36,7 @@ public class CampaignTest implements FabricClientGameTest {
     private static final BlockPos[] SLOT_DOORS = {at(4, 0, 11), at(4, 0, 17), at(4, 0, 35)};
 
     @Override public void runTest(ClientGameTestContext ctx) {
-        if (Boolean.getBoolean("minecorruption.noClient")) return;     // only NoModTest runs in that mode
+        if (Tests.skip(this)) return;
         try (TestSingleplayerContext world = ctx.worldBuilder().create()) {
             TestServerContext server = world.getServer();
             server.runCommand("time set noon");

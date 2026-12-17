@@ -17,6 +17,7 @@ Fabric mod for Minecraft 26.4 built on it.
     ./gradlew :mod:runClient             # play with the mod in a development client
     ./gradlew :mod:runClientGameTest     # automated play-throughs (single-player, then a dedicated server);
                                          # add -PnoMod for the play-through of a client without the mod;
+                                         # add -Ponly=EditorTest (or a list) to run just those;
                                          # screenshots in mod/build/run/clientGameTest/screenshots
 
     ./gradlew :core:installDist          # terminal debugger, no Minecraft needed
@@ -50,7 +51,7 @@ Type `help` at the prompt.
   terminal's history, so once an input works on the copy it is Up, Enter at the real lock.
 - Right-click a computer you placed holding the **Programmer** to write its program in the
   game. The editor has three pages (F6): the assembly source, the hints for the debugger's
-  `hint` command, and the security module's password. F5 assembles and installs; a mistake
+  `hint` command, and the security module's password. F5 (or the Install button) assembles and installs; a mistake
   is reported with its line, and the cursor goes there. A new computer opens on a small
   working starter program. The program is saved with the block.
 - Whoever places a computer owns it. Only the owner, or an operator, can open the editor on

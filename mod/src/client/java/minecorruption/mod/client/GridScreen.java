@@ -1,6 +1,7 @@
 package minecorruption.mod.client;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -10,11 +11,12 @@ import net.minecraft.network.chat.Component;
  */
 abstract class GridScreen extends Screen {
     protected static final int CELL_W = 6, CELL_H = 10, PAD = 6, TITLE_H = 12;
-    protected static final int MARGIN_TOP = 14, MARGIN_BOTTOM = 46;    // the bottom margin keeps clear of the hotbar and hearts
+    protected static final int MARGIN_TOP = 14, MARGIN_BOTTOM = 46;    // the bottom margin holds the buttons and keeps the window clear of the hotbar
     protected static final int WANTED_COLS = 90, SIDE_MARGIN = 16, MAX_COLS = 132;
     protected static final int BACKGROUND = 0xD8000000, TITLE_BAR = 0xE0102010, BORDER = 0xFF2E8B3A;
     protected static final int TEXT = 0xFF9EF7A6, DIM = 0xFF4F9E58, INPUT = 0xFFFFFFFF;
     protected static final int CHANGED = 0xFFFFE066, ALERT = 0xFFFF5C5C, NAME = 0xFF7FD6FF, CURRENT_LINE = 0xFF14401C;
+    protected static final int BUTTON = 0xF00A2A10;        // nearly solid: buttons sit over the world, not the window
 
     protected GridScreen(Component title) {
         super(title);
@@ -92,6 +94,90 @@ abstract class GridScreen extends Screen {
 
     protected static String clip(String s, int width) {
         return s.length() > width ? s.substring(0, width) : s;
+    }
+
+    // ---- the row of buttons under the window ---------------------------------
+
+    private static final int BUTTON_GAP = 2, SINGLE_BUTTON_WIDTH = 12, BUTTON_DROP = 3;
+    private int mouseX = -1, mouseY = -1;        // in the window's own units, for highlighting what is under the pointer
+
+    /** The labels of the buttons under the window, left to right. None by default. */
+    protected String[] buttonLabels() { return new String[0]; }
+
+    protected void pressButton(int index) {}
+
+    /** Whether a button should stay lit when the pointer is elsewhere (the page being shown, say). */
+    protected boolean buttonLit(int index) { return false; }
+
+    /** Buttons are all the same width and together span the window. */
+    private int buttonWidth() {
+        int n = buttonLabels().length;
+        return n == 1 ? SINGLE_BUTTON_WIDTH : (cols() - (n - 1) * BUTTON_GAP) / n;
+    }
+
+    /** Column where a button starts. Columns left over after dividing evenly are shared out as extra gap. */
+    private int buttonColumn(int index) {
+        int n = buttonLabels().length;
+        if (n == 1) return 0;
+        int spare = cols() - n * buttonWidth() - (n - 1) * BUTTON_GAP;
+        return index * (buttonWidth() + BUTTON_GAP) + spare * index / (n - 1);
+    }
+
+    /** Top of the button row, in the window's own units: just under the frame. */
+    private int buttonTop() {
+        return top() + TITLE_H + 2 * PAD + rows() * CELL_H + BUTTON_DROP;
+    }
+
+    /** The button at a point in the window's own units, or -1. */
+    private int buttonAt(int x, int y) {
+        x -= left() + PAD;
+        if (y < buttonTop() - 1 || y >= buttonTop() + CELL_H || x < 0) return -1;
+        int col = x / CELL_W, n = buttonLabels().length;
+        for (int i = 0; i < n; i++) {
+            if (col >= buttonColumn(i) && col < buttonColumn(i) + buttonWidth()) return i;
+        }
+        return -1;
+    }
+
+    protected void drawButtons(GuiGraphicsExtractor g) {
+        String[] labels = buttonLabels();
+        int over = buttonAt(mouseX, mouseY), width = buttonWidth(), y = buttonTop();
+        for (int i = 0; i < labels.length; i++) {
+            int x = left() + PAD + buttonColumn(i) * CELL_W, w = width * CELL_W;
+            String label = clip(labels[i], width);
+            boolean lit = i == over || buttonLit(i);
+            g.fill(x, y - 1, x + w, y + CELL_H, lit ? BORDER : BUTTON);
+            g.outline(x, y - 1, w, CELL_H + 1, BORDER);
+            row(g, label, x + (width - label.length()) * CELL_W / 2, y, lit ? INPUT : TEXT);     // centred
+        }
+    }
+
+    /** Presses the button under a left click, if there is one. */
+    protected boolean clickButton(MouseButtonEvent event) {
+        if (!event.isLeftMouse()) return false;
+        float scale = scale();
+        int button = buttonAt((int) (event.x() / scale), (int) (event.y() / scale));
+        if (button >= 0) pressButton(button);
+        return button >= 0;
+    }
+
+    /** Screen position (in GUI units) of the middle of a button, for tests that click on it. */
+    public int[] buttonPosition(String label) {
+        float scale = scale();
+        String[] labels = buttonLabels();
+        for (int i = 0; i < labels.length; i++) {
+            if (labels[i].equals(label)) {
+                return new int[] {(int) ((left() + PAD + (buttonColumn(i) + buttonWidth() / 2) * CELL_W) * scale),
+                        (int) ((buttonTop() + CELL_H / 2) * scale)};
+            }
+        }
+        throw new IllegalArgumentException("no button " + label);
+    }
+
+    @Override public void mouseMoved(double x, double y) {
+        float scale = scale();
+        mouseX = (int) (x / scale);
+        mouseY = (int) (y / scale);
     }
 
     // ---- input --------------------------------------------------------------

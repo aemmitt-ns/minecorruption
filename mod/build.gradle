@@ -45,6 +45,11 @@ if (project.hasProperty('noMod')) {
     loom.runs.configureEach { vmArg '-Dminecorruption.noClient=true' }
 }
 
+// `-Ponly=EditorTest` (or a comma-separated list) runs just those play-throughs instead of all of them
+if (project.hasProperty('only')) {
+    loom.runs.configureEach { vmArg "-Dminecorruption.only=${project.property('only')}" }
+}
+
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"

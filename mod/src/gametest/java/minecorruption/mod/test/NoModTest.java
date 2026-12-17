@@ -28,7 +28,7 @@ public class NoModTest implements FabricClientGameTest {
     private static final BlockPos COMPUTER = new BlockPos(1000, 200, 3);
 
     @Override public void runTest(ClientGameTestContext ctx) {
-        if (!Boolean.getBoolean("minecorruption.noClient")) return;
+        if (Tests.skip(this)) return;
         TestInput input = ctx.getInput();
         input.resizeWindow(1600, 900);
         // The dialogs line text up by padding to exact pixel widths, which needs the default font's

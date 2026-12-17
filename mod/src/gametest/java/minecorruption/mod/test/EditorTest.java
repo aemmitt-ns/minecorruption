@@ -35,7 +35,7 @@ public class EditorTest implements FabricClientGameTest {
             """;
 
     @Override public void runTest(ClientGameTestContext ctx) {
-        if (Boolean.getBoolean("minecorruption.noClient")) return;     // only NoModTest runs in that mode
+        if (Tests.skip(this)) return;
         TestInput input = ctx.getInput();
         TestSingleplayerContext world = ctx.worldBuilder().create();
         TestServerContext server = world.getServer();
@@ -78,12 +78,18 @@ public class EditorTest implements FabricClientGameTest {
             editor(c).setText(0, PROGRAM);
             editor(c).setText(1, "It wants a word.\n---\nThe word is open.");
         });
-        input.pressKey(InputConstants.KEY_F5);
+        // this time with the buttons: a look at the Hints page, then Install
+        click(ctx, input, "Hints");
+        check(ctx.computeOnClient(c -> editor(c).page()) == 1, "the Hints button should show the hints page");
+        ctx.takeScreenshot("e3-editor-buttons");
+        click(ctx, input, "Source");
+        check(ctx.computeOnClient(c -> editor(c).page()) == 0, "the Source button should go back to the source");
+        click(ctx, input, "Install");
         ctx.waitTicks(15);
         check(!ctx.computeOnClient(c -> editor(c).statusIsError()) && status(ctx).startsWith("Assembled"), "the program should install: " + status(ctx));
-        input.pressKey(InputConstants.KEY_ESCAPE);
+        click(ctx, input, "Close");
         ctx.waitTicks(5);
-        check(ctx.computeOnClient(c -> c.gui.screen() == null), "Esc should close the editor once nothing is unsaved");
+        check(ctx.computeOnClient(c -> c.gui.screen() == null), "Close should close the editor once nothing is unsaved");
         check(server.computeOnServer(s -> computer(s).title()).equals("custom program"), "the computer should now run the custom program");
         check(server.computeOnServer(s -> computer(s).machine().firmware().hints().size()) == 2, "the hints page should become the level's hints");
         check(server.computeOnServer(s -> computer(s).machine().firmware().symbols().containsKey("mine")), "names from the source should reach the debugger");
@@ -123,6 +129,14 @@ public class EditorTest implements FabricClientGameTest {
 
     private static EditorScreen editor(net.minecraft.client.Minecraft client) {
         return (EditorScreen) client.gui.screen();
+    }
+
+    private static void click(ClientGameTestContext ctx, TestInput input, String button) {
+        int[] at = ctx.computeOnClient(c -> editor(c).buttonPosition(button));
+        int gui = ctx.computeOnClient(c -> c.getWindow().getGuiScale());
+        input.setCursorPos(at[0] * gui, at[1] * gui);
+        input.pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        ctx.waitTicks(2);
     }
 
     private static String text(ClientGameTestContext ctx, int page) {
