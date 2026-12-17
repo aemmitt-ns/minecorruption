@@ -43,6 +43,8 @@ Type `help` at the prompt.
   whichever pane it is over: code, memory, the stack or the console. On a small window it is a
   plain terminal with the same commands (`help` lists them). `help asm` is a short guide to
   reading MSP430 assembly; F6 hides the panes to give long output like that the whole window.
+- The input line can be edited: Left, Right, Home and End move the cursor, and Backspace and
+  Delete remove characters around it.
 - Up and Down recall earlier lines, and the history survives closing the terminal (until you
   quit the game). Answers you try in the debugger with `in` or `inhex` are added to the real
   terminal's history, so once an input works on the copy it is Up, Enter at the real lock.

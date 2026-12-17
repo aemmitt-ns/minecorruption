@@ -26,6 +26,7 @@ public final class TerminalScreen extends GridScreen {
     private final boolean debugger;
     private final StringBuilder buffer = new StringBuilder();
     private final StringBuilder input = new StringBuilder();
+    private int cursor;                      // where in the input line the next character goes
     // Histories outlive the screen, so closing a terminal (or the lock rebooting) doesn't lose them.
     // Answers given in the debugger with "in" are also remembered for the real terminal: work
     // an input out on the copy, then walk up to the real lock and press Up, Enter.
@@ -157,11 +158,14 @@ public final class TerminalScreen extends GridScreen {
         drawButtons(g, gx, gy + (rows - 1) * CELL_H);
         int inputY = gy + (rows - 1 - buttonRows()) * CELL_H;
         String prompt = "> " + input;
-        int shown = Math.max(0, prompt.length() - (cols - 1));       // keep the cursor in view
+        int at = 2 + cursor;                                         // the cursor's place in the prompt line
+        // which part of a long line to show: keep its end in view, but slide back if the cursor is before that
+        int shown = Math.max(0, Math.min(prompt.length() - (cols - 1), at - 4));
         row(g, prompt.substring(shown), gx, inputY, INPUT);
         if (System.currentTimeMillis() / 500 % 2 == 0) {
-            int cx = gx + (prompt.length() - shown) * CELL_W;
-            g.fill(cx, inputY, cx + CELL_W - 1, inputY + CELL_H - 1, INPUT);
+            int cx = gx + (at - shown) * CELL_W;
+            // a block at the end of the line; a thin bar inside it, so the character there stays readable
+            g.fill(cx, inputY, cx + (cursor < input.length() ? 1 : CELL_W - 1), inputY + CELL_H - 1, INPUT);
         }
     }
 
@@ -286,7 +290,7 @@ public final class TerminalScreen extends GridScreen {
 
     @Override public boolean charTyped(CharacterEvent event) {
         int c = event.codepoint();
-        if (c >= 0x20 && c < 0x7F && input.length() < Net.MAX_LINE) input.append((char) c);
+        if (c >= 0x20 && c < 0x7F) insert((char) c);
         return true;
     }
 
@@ -296,6 +300,7 @@ public final class TerminalScreen extends GridScreen {
             case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> {
                 String line = input.toString();
                 input.setLength(0);
+                cursor = 0;
                 if (debugger && line.isEmpty()) line = lastCommand;      // Enter alone repeats, handy for stepping
                 if (debugger) lastCommand = line;
                 remember(history, line);
@@ -304,7 +309,12 @@ public final class TerminalScreen extends GridScreen {
                 scroll = 0;
                 ClientPlayNetworking.send(new Net.Input(pos, debugger, line));
             }
-            case InputConstants.KEY_BACKSPACE -> { if (input.length() > 0) input.setLength(input.length() - 1); }
+            case InputConstants.KEY_BACKSPACE -> { if (cursor > 0) input.deleteCharAt(--cursor); }
+            case InputConstants.KEY_DELETE -> { if (cursor < input.length()) input.deleteCharAt(cursor); }
+            case InputConstants.KEY_LEFT -> cursor = Math.max(0, cursor - 1);
+            case InputConstants.KEY_RIGHT -> cursor = Math.min(input.length(), cursor + 1);
+            case InputConstants.KEY_HOME -> cursor = 0;
+            case InputConstants.KEY_END -> cursor = input.length();
             case InputConstants.KEY_UP -> recall(historyIndex - 1);
             case InputConstants.KEY_DOWN -> recall(historyIndex + 1);
             case InputConstants.KEY_F4 -> command("back");
@@ -318,7 +328,7 @@ public final class TerminalScreen extends GridScreen {
             default -> {
                 if (event.isPaste()) {
                     for (char c : minecraft.keyboardHandler.getClipboard().toCharArray()) {
-                        if (c >= 0x20 && c < 0x7F && input.length() < Net.MAX_LINE) input.append(c);
+                        if (c >= 0x20 && c < 0x7F) insert(c);
                     }
                     return true;
                 }
@@ -447,11 +457,17 @@ public final class TerminalScreen extends GridScreen {
         return input.toString();
     }
 
+    /** Puts a character in at the cursor. */
+    private void insert(char c) {
+        if (input.length() < Net.MAX_LINE) input.insert(cursor++, c);
+    }
+
     private void recall(int index) {
         if (index < 0 || index > history.size()) return;
         historyIndex = index;
         input.setLength(0);
         if (index < history.size()) input.append(history.get(index));
+        cursor = input.length();
     }
 
     /** Rows of console output on screen: everything under the panes, less the input line. */

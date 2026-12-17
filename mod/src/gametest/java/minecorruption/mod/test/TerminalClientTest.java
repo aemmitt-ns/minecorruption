@@ -65,6 +65,24 @@ public class TerminalClientTest implements FabricClientGameTest {
         type(ctx, "letmein");
         check(signal(server) == 0, "wrong password must not open the door");
 
+        // the input line can be edited in the middle: arrows, Home, End, Backspace and Delete
+        input.typeChars("hnter2");
+        for (int i = 0; i < 5; i++) input.pressKey(InputConstants.KEY_LEFT);
+        input.typeChars("u");                           // hunter2
+        input.pressKey(InputConstants.KEY_HOME);
+        input.typeChars("xx");                          // xxhunter2
+        input.pressKey(InputConstants.KEY_BACKSPACE);   // xhunter2
+        input.pressKey(InputConstants.KEY_LEFT);
+        input.pressKey(InputConstants.KEY_DELETE);      // hunter2
+        input.pressKey(InputConstants.KEY_END);
+        input.typeChars("!");
+        input.pressKey(InputConstants.KEY_BACKSPACE);
+        ctx.waitTicks(2);
+        check("hunter2".equals(typed(ctx)), "editing in the middle of the line should give hunter2, got: " + typed(ctx));
+        for (int i = 0; i < 7; i++) input.pressKey(InputConstants.KEY_BACKSPACE);
+        ctx.waitTicks(2);
+        check(typed(ctx).isEmpty(), "the line should be empty again, got: " + typed(ctx));
+
         // the Reboot button restarts a computer even while it is waiting for input
         long stepsBefore = server.computeOnServer(s -> computer(s, COMPUTER).machine().steps());
         int[] reboot = ctx.computeOnClient(c -> ((TerminalScreen) c.gui.screen()).buttonPosition("Reboot"));
