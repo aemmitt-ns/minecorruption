@@ -80,6 +80,17 @@ build_one() {
         | awk '$3 == "__library" { library = 1; next } library && $3 !~ /^_/ { $3 = "_" $3 } { print $1, $2, $3 }' > "$out/$name.sym"
     # for the author: the disassembly with the C source interleaved
     "$GCC_BIN/msp430-elf-objdump" -d -S "$out/$name.elf" > "$out/$name.lst" 2>/dev/null
+    # and for ./mc debug: which line of C each instruction came from ("address TAB line: text").
+    # This stays in the build folder: ship and pack leave it out, so players never get the source.
+    "$GCC_BIN/msp430-elf-objdump" -d -l "$out/$name.elf" 2>/dev/null | awk -v levels="$PWD/$dir/" '
+        index($0, levels) == 1 { split($0, where, ":"); file = where[1]; wanted = where[2] + 0; next }
+        /^ +[0-9a-f]+:\t/ && wanted {
+            if (file != loaded) { delete text; n = 0; while ((getline row < file) > 0) text[++n] = row; close(file); loaded = file }
+            address = $1; sub(":", "", address)
+            row = text[wanted]; sub(/^[ \t]+/, "", row)
+            printf "%s\t%d: %s\n", address, wanted, row
+            wanted = 0
+        }' > "$out/$name.src"
     rm -f "$out/$name.hints"
     [ -f "$dir/$name.hints" ] && cp "$dir/$name.hints" "$out/$name.hints"
     "$GCC_BIN/msp430-elf-size" "$out/$name.elf" | tail -1 | awk -v n="$name" '{printf "built %s: %d bytes of code, %d of data\n", n, $1, $2 + $3}'
@@ -107,7 +118,7 @@ build)
 run|debug)
     [ $# -ge 1 ] || die "usage: ./mc $command NAME [--secret TEXT] [--seed N]"
     n=$1; shift
-    build_one "$n"
+    build_one "$n" > /dev/null
     emulator "$command" "$OUT/$n/$n.hex" "$@"
     ;;
 test)

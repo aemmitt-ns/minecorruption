@@ -1,0 +1,18 @@
+The gate shows a serial number and wants a ticket code. A new serial is
+issued after three bad tickets, so guessing will not work: you need to
+know how the code is made from the serial. Find the routine that makes
+it:   dis ticket_for 30
+---
+ticket_for starts with a fixed number, then goes round a loop four times,
+once for each hex digit of the serial, lowest digit first. Each time it
+rotates the code left by three places, mixes in a value looked up in a
+table with that digit, and adds a little more. The table is at   mix
+---
+You do not have to work it out by hand. The copy in the debugger has its
+own serial; let the program do the sum for you. Put a breakpoint where
+ticket_for returns, give the copy any ticket, and read the answer out of
+r12, which is where a C function leaves its result.
+---
+To get the code for the REAL gate's serial, make the copy use it: find
+where the serial is kept (it is the first thing in   gate  ) and write
+the real serial there, low byte first, before asking for a ticket.

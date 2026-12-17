@@ -1,0 +1,23 @@
+# With seed 1 the first serial is bb1a, and its ticket is 3f88.
+seed 1
+expect GATEHOUSE
+expect serial bb1a, 0 tickets seen, 3 tries left
+expect gate>
+
+type help
+expect ticket CODE
+type nonsense
+expect Unknown command: nonsense
+type
+absent Unknown command
+
+type ticket 0000
+expect Bad ticket. 2 tries left.
+signal back 0
+type status
+expect serial bb1a, 1 tickets seen, 2 tries left
+
+type ticket 3f88
+expect Ticket accepted. Gate open.
+signal back 15
+state finished

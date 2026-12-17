@@ -52,6 +52,7 @@ public final class Debugger {
     private final int addrDigits;
     private final StringBuilder out = new StringBuilder();
     private int runBudget = 5_000_000;
+    private Map<Integer, String> sourceLines = Map.of();
     private int nextHint;
     private Integer codeTop;             // null: the code listing follows the program counter
     private int codeTopPc = -1;          // where pc was when the listing was last moved by hand
@@ -77,6 +78,12 @@ public final class Debugger {
     }
 
     public Machine machine() { return m; }
+
+    /**
+     * For a level's author: the line of source each instruction came from, by address. Listings
+     * then show the source above the instructions it produced. Players are never given this.
+     */
+    public void setSourceLines(Map<Integer, String> lines) { sourceLines = lines; }
 
     /** Most instructions one command may execute, so a looping program cannot hang whoever is hosting the session. */
     public void setRunBudget(int steps) { runBudget = steps; }
@@ -460,6 +467,8 @@ public final class Debugger {
     private int insn(int a) {
         String label = labels.get(a);
         if (label != null) line(label + ":");
+        String source = sourceLines.get(a);
+        if (source != null) line("        " + source);
         Disassembler.Insn i = disasm.decode(m.bus(), a);
         line(String.format("%s%s:  %-15s %s", a == m.cpu().pc() ? "* " : "  ", addr(a), rawBytes(a, i.length()), named(i.text())));
         return i.length();

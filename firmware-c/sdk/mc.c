@@ -34,6 +34,14 @@ unsigned mc_gets(char *buf, unsigned max) {
     return count;
 }
 
+unsigned mc_read(char *buf, unsigned max) {
+    CON_BUF = (unsigned)buf;
+    CON_LEN = max;
+    CON_CTL = 1;                /* the machine waits here until the player answers */
+    unsigned count = CON_CNT;
+    return count;
+}
+
 unsigned mc_parse_dec(const char *s) {
     unsigned value = 0;
     while (*s >= '0' && *s <= '9') value = value * 10 + (*s++ - '0');
@@ -107,6 +115,110 @@ size_t strlen(const char *s) {
 int strcmp(const char *a, const char *b) {
     while (*a && *a == *b) a++, b++;
     return (unsigned char)*a - (unsigned char)*b;
+}
+
+int strncmp(const char *a, const char *b, size_t n) {
+    for (; n; n--, a++, b++) {
+        if (*a != *b) return (unsigned char)*a - (unsigned char)*b;
+        if (!*a) break;
+    }
+    return 0;
+}
+
+char *strcpy(char *to, const char *from) {
+    char *t = to;
+    while ((*t++ = *from++)) {}
+    return to;
+}
+
+char *strncpy(char *to, const char *from, size_t n) {
+    size_t i = 0;
+    for (; i < n && from[i]; i++) to[i] = from[i];
+    for (; i < n; i++) to[i] = 0;
+    return to;
+}
+
+char *strcat(char *to, const char *from) {
+    strcpy(to + strlen(to), from);
+    return to;
+}
+
+char *strchr(const char *s, int c) {
+    for (;; s++) {
+        if (*s == (char)c) return (char *)s;
+        if (!*s) return 0;
+    }
+}
+
+void *memmove(void *to, const void *from, size_t n) {
+    char *t = to;
+    const char *f = from;
+    if (t < f) {
+        while (n--) *t++ = *f++;
+    } else {
+        while (n--) t[n] = f[n];
+    }
+    return to;
+}
+
+int memcmp(const void *a, const void *b, size_t n) {
+    const unsigned char *x = a, *y = b;
+    for (; n; n--, x++, y++) {
+        if (*x != *y) return *x - *y;
+    }
+    return 0;
+}
+
+/* Prints an unsigned number in a base, at least width characters wide. */
+static void put_number(unsigned value, unsigned base, int width, char pad) {
+    char digits[16];
+    int count = 0;
+    do {
+        digits[count++] = "0123456789abcdef"[value % base];
+        value /= base;
+    } while (value);
+    for (; width > count; width--) mc_putc(pad);
+    while (count) mc_putc(digits[--count]);
+}
+
+void mc_printf(const char *format, ...) {
+    __builtin_va_list args;
+    __builtin_va_start(args, format);
+    for (; *format; format++) {
+        if (*format != '%') {
+            mc_putc(*format);
+            continue;
+        }
+        char pad = ' ';
+        int width = 0;
+        format++;
+        if (*format == '0') pad = '0';
+        while (*format >= '0' && *format <= '9') width = width * 10 + (*format++ - '0');
+        switch (*format) {
+            case 'd': {
+                int value = __builtin_va_arg(args, int);
+                if (value < 0) {
+                    mc_putc('-');
+                    value = -value;
+                    width--;
+                }
+                put_number((unsigned)value, 10, width, pad);
+                break;
+            }
+            case 'u': put_number(__builtin_va_arg(args, unsigned), 10, width, pad); break;
+            case 'x': put_number(__builtin_va_arg(args, unsigned), 16, width, pad); break;
+            case 'c': mc_putc((char)__builtin_va_arg(args, int)); break;
+            case 's': {
+                const char *s = __builtin_va_arg(args, const char *);
+                for (int n = (int)strlen(s); width > n; width--) mc_putc(' ');
+                mc_puts(s);
+                break;
+            }
+            case 0: __builtin_va_end(args); return;       /* a lone % at the end */
+            default: mc_putc(*format);                     /* %% and anything unknown */
+        }
+    }
+    __builtin_va_end(args);
 }
 
 void *memcpy(void *to, const void *from, size_t n) {

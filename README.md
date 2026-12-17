@@ -116,6 +116,7 @@ the real ones itself; items stay vanilla items underneath but carry their real n
 | `checksum` | arithmetic on input: any four characters with the right total          |
 | `dice`     | challenge and response with random numbers and hex                     |
 | `quiz`     | a times-table lock, written in C: what compiled code looks like          |
+| `gatehouse` | a ticket gate, written in C: work out how a code is made from a serial number |
 | `vault`    | a lock done properly: security module plus memory protection; the password is hidden in the world |
 
 ### The campaign: the vault wing

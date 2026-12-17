@@ -301,7 +301,9 @@ public final class ComputerBlockEntity extends BlockEntity {
         if (m == null || !isNear(player)) return;
         switch (m.state()) {
             case WAITING_INPUT -> {
-                print("> " + line + "\n");
+                // echo what was typed; if the program printed its own prompt, carry on along that line
+                boolean midLine = log.length() > 0 && log.charAt(log.length() - 1) != '\n';
+                print((midLine ? "" : "> ") + line + "\n");
                 m.provideInput(InputText.parse(line));
             }
             case HALTED, FAULTED -> reboot();

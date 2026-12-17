@@ -1,13 +1,14 @@
 package minecorruption.core.cli;
 
-import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import minecorruption.core.Architecture;
 import minecorruption.core.Architectures;
 import minecorruption.core.Debugger;
@@ -61,20 +62,24 @@ public final class Main {
         Machine machine = new Machine(arch, firmware);
         if (secret != null) machine.hsm().setSecret(secret.getBytes(StandardCharsets.ISO_8859_1));
         if (seed != null) machine.rng().setSeed(seed);
-        BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.ISO_8859_1));
-        if (mode.equals("run")) terminal(machine, in);
-        else debugger(machine, in);
+        try (LineReader in = new LineReader()) {
+            if (mode.equals("run")) terminal(machine, in);
+            else debugger(machine, in, files.isEmpty() ? Map.of() : sourceLines(Path.of(files.get(0))));
+        }
     }
 
     /** The lock as a player meets it: what it prints, a prompt when it wants input, and its redstone. */
-    private static void terminal(Machine machine, BufferedReader in) throws IOException {
+    private static void terminal(Machine machine, LineReader in) throws IOException {
+        boolean[] midLine = {false};        // whether the program has left the cursor part-way along a line
         machine.setHost(new Host() {
             @Override public void consoleOutput(int ch) {
                 System.out.print(ch == '\n' || (ch >= 0x20 && ch < 0x7F) ? (char) ch : '.');
+                midLine[0] = ch != '\n';
             }
 
             @Override public void redstoneChanged(int face, int level) {
-                System.out.println("[redstone " + RedstonePort.FACES.get(face) + " = " + level + "]");
+                System.out.println((midLine[0] ? "\n" : "") + "[redstone " + RedstonePort.FACES.get(face) + " = " + level + "]");
+                midLine[0] = false;
             }
         });
         while (true) {
@@ -82,18 +87,18 @@ public final class Main {
             System.out.flush();
             switch (stop) {
                 case WAITING_INPUT -> {
-                    System.out.print("> ");
-                    System.out.flush();
-                    String line = in.readLine();
+                    // a program that printed its own prompt ("gate> ") gets no second one
+                    String line = in.readLine(midLine[0] ? "" : "> ");
                     if (line == null) return;
+                    midLine[0] = false;
                     machine.provideInput(InputText.parse(line));
                 }
                 case HALTED -> {
-                    System.out.println("[program finished]");
+                    System.out.println((midLine[0] ? "\n" : "") + "[program finished]");
                     return;
                 }
                 case FAULTED -> {
-                    System.out.println("[fault: " + machine.faultMessage() + "]");
+                    System.out.println((midLine[0] ? "\n" : "") + "[fault: " + machine.faultMessage() + "]");
                     return;
                 }
                 default -> {}       // still computing: keep going
@@ -101,17 +106,29 @@ public final class Main {
         }
     }
 
-    private static void debugger(Machine machine, BufferedReader in) throws IOException {
+    private static void debugger(Machine machine, LineReader in, Map<Integer, String> sourceLines) throws IOException {
         Debugger dbg = new Debugger(machine);
+        dbg.setSourceLines(sourceLines);
         System.out.println("minecorruption debugger (" + machine.architecture().id() + "). 'help' for commands, 'q' to quit.");
         System.out.print(dbg.describe());
         while (true) {
-            System.out.print("> ");
-            System.out.flush();
-            String line = in.readLine();
+            String line = in.readLine("> ");
             if (line == null || line.trim().equals("q") || line.trim().equals("quit")) break;
             System.out.print(dbg.exec(line));
         }
+    }
+
+    /** A .src file beside the firmware, if there is one: "address TAB source line" per line, from ./mc build. */
+    private static Map<Integer, String> sourceLines(Path firmware) throws IOException {
+        String name = firmware.getFileName().toString();
+        Path file = firmware.resolveSibling(name.substring(0, name.lastIndexOf('.')) + ".src");
+        Map<Integer, String> lines = new HashMap<>();
+        if (!Files.exists(file)) return lines;
+        for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+            int tab = line.indexOf('\t');
+            if (tab > 0) lines.put(Integer.parseInt(line.substring(0, tab), 16), line.substring(tab + 1));
+        }
+        return lines;
     }
 
     private static String resource(String name) throws IOException {

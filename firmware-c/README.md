@@ -26,6 +26,12 @@ A level is a folder in `levels/` holding:
 Building puts `mylock.elf`, `.hex`, `.sym` and `.lst` (a full disassembly) in
 `build/firmware-c/mylock/`.
 
+## An example to read
+
+`levels/gatehouse/` is a complete level of moderate size: a ticket gate with a command
+prompt, a struct of state, a lookup table, hints, and two test scripts. `levels/quiz/` is
+the smallest useful one.
+
 ## Running and debugging
 
     ./mc run mylock --secret swordfish --seed 7
@@ -35,7 +41,15 @@ redstone changes. Type `\xNN` for a raw byte. `--secret` sets the security modul
 password and `--seed` makes the random numbers repeat.
 
 `debug` takes the same options and gives the in-game debugger's commands: `help` lists them,
-and names from your program work as addresses (`b main`, `read answer`).
+and names from your program work as addresses (`b main`, `read gate`). Listings show the
+line of C above the instructions it became:
+
+            62: new_serial();
+      441a:  b012 5a45       call #0x455a <new_serial>
+
+That is for you only: the source lines stay in the build folder and are never shipped.
+
+Both have line editing and history: arrow keys, Home, End, and Up for earlier lines.
 
 ## Test scripts
 
@@ -61,15 +75,17 @@ scripts, and exits non-zero if any fail, so it can be used as a check before sha
 
 `sdk/mc.h` is the whole reference and is short enough to read. In outline:
 
-- **Terminal**: `mc_puts`, `mc_putc`, `mc_put_dec`, `mc_put_hex`, `mc_gets`, `mc_parse_dec`, `mc_parse_hex`
+- **Terminal**: `mc_printf` (`%d %u %x %s %c`, with widths like `%04x`), `mc_puts`, `mc_putc`,
+  `mc_put_dec`, `mc_put_hex`, `mc_gets`, `mc_parse_dec`, `mc_parse_hex`
 - **Redstone**: `mc_redstone(face, level)`, `mc_redstone_in(face)`
 - **Random numbers**: `mc_random`, `mc_random_below`
 - **Security module**: `mc_check_password`, `mc_open_with_password`
 - **Memory protection**: `mc_protect_pages`, `mc_protect_on`
-- **Strings**: `strlen`, `strcmp`, `memcpy`, `memset`
+- **Strings and memory**: `strlen`, `strcmp`, `strncmp`, `strcpy`, `strncpy`, `strcat`, `strchr`,
+  `memcpy`, `memmove`, `memset`, `memcmp`
 - **Stopping**: `mc_halt`, or return from `main`
 
-There is no C standard library, so no `printf` or `malloc`. Multiplication and division
+There is no C standard library beyond that, so no `malloc` and no files. Multiplication and division
 work. `int` is 16 bits.
 
 Memory: your variables start at `0x2000`, the stack grows down from `0x4400`, and code

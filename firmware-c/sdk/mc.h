@@ -61,6 +61,18 @@ void mc_put_hex(unsigned value) MC_LIB(mc_put_hex);
  * input is printable text or that strlen(buf) equals the return value. */
 unsigned mc_gets(char *buf, unsigned max) MC_LIB(mc_gets);
 
+unsigned mc_read(char *buf, unsigned max) MC_LIB(mc_read);
+
+/* Prints text with values put into it, like a small printf:
+ *
+ *     %d  a signed number         %u  an unsigned number      %x  hex, lower case
+ *     %s  a string                %c  one character           %%  a percent sign
+ *
+ * A number between the % and the letter is a minimum width, padded with spaces, or
+ * with zeros if it starts with 0: mc_printf("%04x", 255) prints 00ff. There is no
+ * %l, no floating point, and nothing checks that the values match the text. */
+void mc_printf(const char *format, ...) MC_LIB(mc_printf);
+
 /* Reads a decimal number from the start of a string, stopping at the first character
  * that is not a digit. "42abc" gives 42; "abc" gives 0. Values past 65535 wrap round. */
 unsigned mc_parse_dec(const char *s) MC_LIB(mc_parse_dec);
@@ -176,11 +188,23 @@ void mc_protect_on(int lock) MC_LIB(mc_protect_on);
  * program has finished and offers a reboot. Returning from main does the same. */
 void mc_halt(void) MC_LIB(mc_halt) __attribute__((noreturn));
 
-/* The usual four, behaving as in standard C. */
-size_t strlen(const char *s) MC_LIB(strlen);                    /* characters before the 0 */
-int strcmp(const char *a, const char *b) MC_LIB(strcmp);        /* 0 if the strings are equal */
-void *memcpy(void *to, const void *from, size_t n) MC_LIB(memcpy);   /* copies n bytes; the two must not overlap */
-void *memset(void *to, int value, size_t n) MC_LIB(memset);     /* sets n bytes to value */
+/* ---- strings and memory ----------------------------------------------------
+ *
+ * The usual ones, behaving as in standard C, including the usual lack of safety:
+ * strcpy and strcat write as much as the source holds, whatever the size of the
+ * destination. There is no malloc: use arrays.
+ */
+size_t strlen(const char *s) MC_LIB(strlen);                            /* characters before the 0 */
+int strcmp(const char *a, const char *b) MC_LIB(strcmp);                /* 0 if the strings are equal */
+int strncmp(const char *a, const char *b, size_t n) MC_LIB(strncmp);    /* the same, looking at no more than n characters */
+char *strcpy(char *to, const char *from) MC_LIB(strcpy);                /* copies up to and including the 0 */
+char *strncpy(char *to, const char *from, size_t n) MC_LIB(strncpy);    /* copies at most n; no 0 is added if from is that long */
+char *strcat(char *to, const char *from) MC_LIB(strcat);                /* appends from to the end of to */
+char *strchr(const char *s, int c) MC_LIB(strchr);                      /* first c in s, or 0 if there is none */
+void *memcpy(void *to, const void *from, size_t n) MC_LIB(memcpy);      /* copies n bytes; the two must not overlap */
+void *memmove(void *to, const void *from, size_t n) MC_LIB(memmove);    /* copies n bytes; they may overlap */
+void *memset(void *to, int value, size_t n) MC_LIB(memset);             /* sets n bytes to value */
+int memcmp(const void *a, const void *b, size_t n) MC_LIB(memcmp);      /* 0 if the n bytes are equal */
 
 
 /* ---- the registers themselves ---------------------------------------------

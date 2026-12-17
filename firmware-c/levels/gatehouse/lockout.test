@@ -1,0 +1,13 @@
+# Three bad tickets and the gate issues a new serial, so the old ticket stops working.
+seed 1
+expect serial bb1a
+type ticket 1111
+type ticket 2222
+expect Bad ticket. 1 tries left.
+type ticket 3333
+expect Too many bad tickets. New serial:
+absent bb1a
+type ticket 3f88
+expect Bad ticket. 2 tries left.
+signal back 0
+state waiting
