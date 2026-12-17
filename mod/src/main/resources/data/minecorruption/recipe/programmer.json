@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "G": "minecraft:glass_pane",
+    "R": "minecraft:redstone",
+    "B": "minecraft:stone_button"
+  },
+  "pattern": [
+    "IGI",
+    "IRI",
+    "IBI"
+  ],
+  "result": {
+    "id": "minecorruption:programmer"
+  }
+}

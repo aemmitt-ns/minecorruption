@@ -22,7 +22,8 @@ import net.minecraft.world.level.block.state.BlockState;
 /**
  * Enforces plots. Inside someone else's plot a player can look, walk, and use the things
  * a visitor is meant to use (doors, buttons, levers, computers), but cannot break, place
- * or open anything. Explosions do not damage plots at all.
+ * or open anything. Explosions do not damage plots at all, and pistons, flowing water and
+ * lava, fire and dispensers outside a plot cannot reach into it.
  */
 public final class Protection {
     private static final int BORDER_INTERVAL = 10, BORDER_RANGE = 48;
@@ -60,6 +61,30 @@ public final class Protection {
         if (!(player.level() instanceof ServerLevel level)) return true;
         Plots.Plot plot = Plots.of(level).at(pos);
         return plot == null || plot.owner().equals(player.getUUID()) || player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
+    }
+
+    // ---- the world's own machinery: pistons, fluids, fire, dispensers (see the mixins) ----
+
+    /** Whether there is any plot in this dimension at all: the quick way out for the checks below. */
+    public static boolean anyPlots(net.minecraft.world.level.Level level) {
+        return level instanceof ServerLevel server && !Plots.of(server).all().isEmpty();
+    }
+
+    public static boolean inPlot(net.minecraft.world.level.Level level, BlockPos pos) {
+        return level instanceof ServerLevel server && Plots.of(server).at(pos) != null;
+    }
+
+    /**
+     * True if something at {@code from} acting on {@code to} would be reaching into a plot from
+     * outside it: {@code to} is in a plot and {@code from} is not in that same plot. Acting within
+     * one plot, or from a plot out into unclaimed land, is not crossing.
+     */
+    public static boolean crosses(net.minecraft.world.level.Level level, BlockPos from, BlockPos to) {
+        if (!(level instanceof ServerLevel server)) return false;
+        Plots plots = Plots.of(server);
+        if (plots.all().isEmpty()) return false;
+        Plots.Plot target = plots.at(to);
+        return target != null && !target.equals(plots.at(from));
     }
 
     private static boolean visitorsMayUse(BlockState state) {

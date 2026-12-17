@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:iron_ingot",
+    "minecraft:paper",
+    "minecraft:redstone"
+  ],
+  "result": {
+    "id": "minecorruption:disk",
+    "count": 2
+  }
+}

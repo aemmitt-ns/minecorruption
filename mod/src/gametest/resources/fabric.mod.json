@@ -5,7 +5,7 @@
   "name": "Minecorruption in-game tests",
   "environment": "*",
   "entrypoints": {
-    "fabric-client-gametest": ["minecorruption.mod.test.TerminalClientTest", "minecorruption.mod.test.DedicatedServerTest", "minecorruption.mod.test.StationTest", "minecorruption.mod.test.EditorTest", "minecorruption.mod.test.NoModTest", "minecorruption.mod.test.CampaignTest", "minecorruption.mod.test.DiskTest"]
+    "fabric-client-gametest": ["minecorruption.mod.test.TerminalClientTest", "minecorruption.mod.test.DedicatedServerTest", "minecorruption.mod.test.StationTest", "minecorruption.mod.test.EditorTest", "minecorruption.mod.test.NoModTest", "minecorruption.mod.test.CampaignTest", "minecorruption.mod.test.DiskTest", "minecorruption.mod.test.ServerRulesTest"]
   },
   "depends": { "minecorruption": "*" }
 }

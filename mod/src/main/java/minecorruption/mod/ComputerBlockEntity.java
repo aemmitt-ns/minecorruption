@@ -52,6 +52,7 @@ public final class ComputerBlockEntity extends BlockEntity {
     private boolean outputsChanged;
     private boolean stopAnnounced;
     private Disk disk;                    // in the drive, or null
+    private int seenGeneration = FirmwareRegistry.generation();
     private boolean driveLocked;          // only whoever may program this computer can change its disk
 
     private final Host world = new Host() {
@@ -299,6 +300,12 @@ public final class ComputerBlockEntity extends BlockEntity {
     }
 
     void serverTick() {
+        if (seenGeneration != FirmwareRegistry.generation()) {      // datapacks were reloaded
+            seenGeneration = FirmwareRegistry.generation();
+            FirmwareRegistry.Entry entry = source != null ? null : FirmwareRegistry.get(firmwareId);
+            // changed firmware starts afresh; unchanged firmware carries on exactly where it was
+            if (source == null && (machine == null ? entry != null : entry == null || entry.hash() != firmwareHash)) restart();
+        }
         Machine m = machine();
         if (m == null) return;
         if (m.state() == Machine.State.RUNNING) {

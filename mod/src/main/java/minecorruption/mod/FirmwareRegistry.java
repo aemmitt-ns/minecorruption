@@ -29,6 +29,13 @@ public final class FirmwareRegistry extends SimpleReloadListener<Map<Identifier,
     private static final String ROOT = "minecorruption/firmware";
     private static volatile Map<Identifier, Entry> entries = Map.of();
 
+    private static volatile int generation;
+
+    /** Goes up every time firmware is reloaded, so that computers can tell theirs may have changed. */
+    public static int generation() {
+        return generation;
+    }
+
     public static Entry get(Identifier id) {
         return entries.get(id);
     }
@@ -83,6 +90,7 @@ public final class FirmwareRegistry extends SimpleReloadListener<Map<Identifier,
 
     @Override protected void apply(Map<Identifier, Entry> found, PreparableReloadListener.SharedState state) {
         entries = Map.copyOf(found);
+        generation++;
         Minecorruption.LOG.info("Loaded {} firmware image(s): {}", found.size(), found.keySet());
     }
 }

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "N": "minecraft:gold_nugget",
+    "D": "minecraft:red_dye",
+    "S": "minecraft:stick"
+  },
+  "pattern": [
+    "N",
+    "D",
+    "S"
+  ],
+  "result": {
+    "id": "minecorruption:plot_stake"
+  }
+}
