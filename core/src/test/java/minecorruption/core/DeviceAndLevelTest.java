@@ -95,23 +95,50 @@ class DeviceAndLevelTest {
     /**
      * Every instruction the compiler emitted must survive disassembly and reassembly
      * byte for byte: a check of both tools against encodings neither of them produced.
+     * Done one routine at a time, since text and other data sit between some of them.
      */
     @Test void compiledCodeRoundTripsThroughDisassemblerAndAssembler() {
         Machine m = compiled("quiz");
-        int end = m.firmware().symbols().get("__mspabi_func_epilog_1") + 2;   // last instruction: the ret after it
-        StringBuilder source = new StringBuilder(".org 0x4400\n");
-        int a = 0x4400;
-        while (a < end) {
-            Disassembler.Insn insn = ARCH.disassembler().decode(m.bus(), a);
-            source.append(insn.text()).append('\n');
-            a += insn.length();
+        // "address type name" per line; t and T are code, anything else marks where a routine ends
+        java.util.TreeMap<Integer, Boolean> isCode = new java.util.TreeMap<>();
+        for (String line : resource("quiz.sym").split("\\R")) {
+            String[] parts = line.trim().split("\\s+");
+            if (parts.length == 3) isCode.merge(Integer.parseInt(parts[0], 16), parts[1].equalsIgnoreCase("t"), Boolean::logicalOr);
         }
-        byte[] again = ARCH.assemble(source.toString()).segments().get(0).data();
-        for (int i = 0; i < again.length; i++) {
-            int at = 0x4400 + i;
-            assertEquals((byte) m.bus().read8(at), again[i], () -> String.format("first difference at %04x", at));
+        int routines = 0;
+        for (var entry : isCode.entrySet()) {
+            Integer end = isCode.higherKey(entry.getKey());
+            if (!entry.getValue() || end == null) continue;
+            int start = entry.getKey();
+            StringBuilder source = new StringBuilder(String.format(".org 0x%04x\n", start));
+            int a = start;
+            while (a < end) {
+                Disassembler.Insn insn = ARCH.disassembler().decode(m.bus(), a);
+                source.append(insn.text()).append('\n');
+                a += insn.length();
+            }
+            byte[] again = ARCH.assemble(source.toString()).segments().get(0).data();
+            for (int i = 0; i < Math.min(again.length, end - start); i++) {
+                int at = start + i;
+                assertEquals((byte) m.bus().read8(at), again[i], () -> String.format("first difference at %04x", at));
+            }
+            routines++;
         }
-        assertEquals(end - 0x4400, again.length);
+        assertTrue(routines >= 6, "routines checked: " + routines);
+    }
+
+    /** What makes compiled levels readable: the level's own code first, then library code, which is all marked. */
+    @Test void compiledLevelPutsItsOwnCodeFirstAndMarksTheLibrary() {
+        java.util.Map<String, Integer> symbols = compiled("quiz").firmware().symbols();
+        int main = symbols.get("main");
+        assertEquals(0x4400, symbols.get("_start"));
+        for (var entry : symbols.entrySet()) {
+            if (entry.getKey().equals("main")) continue;
+            assertTrue(entry.getKey().startsWith("_"), "library and helper names should start with an underscore: " + entry.getKey());
+            if (!entry.getKey().equals("_start")) assertTrue(entry.getValue() > main, entry.getKey() + " should come after main");
+        }
+        assertTrue(new Debugger(compiled("quiz").mirror()).exec("dis main 12").contains("<_mc_random_below>"),
+                "calls should name the routine they call");
     }
 
     // ---- the tutorial -------------------------------------------------------

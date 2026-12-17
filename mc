@@ -48,16 +48,38 @@ build_one() {
     [ -x "$GCC_BIN/msp430-elf-gcc" ] || die "msp430-elf-gcc not found in $GCC_BIN; set MSP430_GCC to the toolchain folder"
     out=$OUT/$name
     mkdir -p "$out"
-    # a level can ask for extra compiler options with a comment:  // mc-cflags: -O0
-    extra=$(sed -n 's/.*mc-cflags:[[:space:]]*\(.*\)/\1/p' "$dir"/*.c | sed 's/[[:space:]]*\*\/.*//' | head -1)
+    common="-mcpu=msp430 -mhwmult=none -Wall -Wextra -ffreestanding -ffunction-sections -fdata-sections -I $SDK"
+
+    # The library is built small and tight; nobody is meant to study it.
+    mkdir -p "$OUT/sdk"
     # shellcheck disable=SC2086
-    "$GCC_BIN/msp430-elf-gcc" -mcpu=msp430 -mhwmult=none -Os -Wall -Wextra -ffreestanding \
-        -ffunction-sections -fdata-sections -nostartfiles -nostdlib $extra \
-        -I "$SDK" -T "$SDK/mc.ld" -Wl,--gc-sections \
-        "$SDK/crt0.S" "$SDK/mc.c" "$dir"/*.c -lmul_none -lgcc -o "$out/$name.elf"
+    "$GCC_BIN/msp430-elf-gcc" $common -c "$SDK/crt0.S" -o "$OUT/sdk/crt0.o"
+    # shellcheck disable=SC2086
+    "$GCC_BIN/msp430-elf-gcc" $common -Os -fno-function-cse -c "$SDK/mc.c" -o "$OUT/sdk/_mclib.o"
+
+    # The level itself is built to be read: no optimisation, so each line of C becomes a few
+    # plain instructions, variables live on the stack in the order they were declared, and
+    # every call names the routine it calls. A level can add or override options with a
+    # comment in its source:  // mc-cflags: -Os
+    extra=$(sed -n 's/.*mc-cflags:[[:space:]]*\(.*\)/\1/p' "$dir"/*.c | sed 's/[[:space:]]*\*\/.*//' | head -1)
+    objects=""
+    for src in "$dir"/*.c; do
+        obj=$out/$(basename "$src" .c).o
+        # shellcheck disable=SC2086
+        "$GCC_BIN/msp430-elf-gcc" $common -O0 -fno-builtin -g $extra -c "$src" -o "$obj"
+        objects="$objects $obj"
+    done
+    # shellcheck disable=SC2086
+    "$GCC_BIN/msp430-elf-gcc" -mcpu=msp430 -mhwmult=none -nostartfiles -nostdlib -T "$SDK/mc.ld" -Wl,--gc-sections \
+        "$OUT/sdk/crt0.o" $objects "$OUT/sdk/_mclib.o" -lmul_none -lgcc -o "$out/$name.elf"
     "$GCC_BIN/msp430-elf-objcopy" -O ihex "$out/$name.elf" "$out/$name.hex"
-    "$GCC_BIN/msp430-elf-nm" --defined-only "$out/$name.elf" | grep -i ' [tdbr] ' | sort > "$out/$name.sym"
-    "$GCC_BIN/msp430-elf-objdump" -d "$out/$name.elf" > "$out/$name.lst"
+    # names for the debugger: functions and data, less the plain-named twins of library routines
+    # Everything from the __library mark on is library or compiler helper code: make sure all of
+    # it carries the leading underscore, including the few helpers that do not have one already.
+    "$GCC_BIN/msp430-elf-nm" --defined-only "$out/$name.elf" | grep -i ' [tdbr] ' | grep -vE ' (memcpy|memset)$' | sort \
+        | awk '$3 == "__library" { library = 1; next } library && $3 !~ /^_/ { $3 = "_" $3 } { print $1, $2, $3 }' > "$out/$name.sym"
+    # for the author: the disassembly with the C source interleaved
+    "$GCC_BIN/msp430-elf-objdump" -d -S "$out/$name.elf" > "$out/$name.lst" 2>/dev/null
     rm -f "$out/$name.hints"
     [ -f "$dir/$name.hints" ] && cp "$dir/$name.hints" "$out/$name.hints"
     "$GCC_BIN/msp430-elf-size" "$out/$name.elf" | tail -1 | awk -v n="$name" '{printf "built %s: %d bytes of code, %d of data\n", n, $1, $2 + $3}'

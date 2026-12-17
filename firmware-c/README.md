@@ -76,9 +76,30 @@ Memory: your variables start at `0x2000`, the stack grows down from `0x4400`, an
 starts at `0x4400`. `sdk/mc.ld` sets this and `sdk/crt0.S` is the three instructions that
 run before `main`.
 
-To give one level different compiler options, put a comment in its `.c` file:
+## What the player sees
 
-    // mc-cflags: -O0
+A player meets your level as disassembly, so the build is arranged to be read:
+
+- **Your code comes first.** After the three startup instructions at `0x4400` comes `main`,
+  then your other functions in the order you wrote them, then your text. Library code
+  follows all of that.
+- **Library names start with an underscore.** `mc_puts` is `_mc_puts` in the debugger, and
+  the compiler's own helpers start with `_` too. Anything without one is yours.
+- **No optimisation.** Each line of C becomes a few plain instructions, every call names
+  the routine it calls, and local variables live on the stack in the order you declared
+  them, where the memory and stack panes can show them.
+
+That last point costs size and speed, which rarely matters here. To change it for one
+level, put a comment in its `.c` file; these options are added after the defaults:
+
+    // mc-cflags: -Os
+
+Optimised code is noticeably harder to follow: the compiler keeps routine addresses in
+registers and calls through them, moves variables into registers, and merges or reorders
+steps, so the disassembly stops matching the C line for line.
+
+`build/firmware-c/<name>/<name>.lst` shows the disassembly with your C source interleaved,
+which is the quickest way to see what a player will be looking at.
 
 ## Getting a level into the game
 

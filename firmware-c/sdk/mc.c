@@ -121,3 +121,7 @@ void *memset(void *to, int value, size_t n) {
     while (n--) *t++ = (char)value;
     return to;
 }
+
+/* The compiler sometimes calls these two by their ordinary names of its own accord
+ * (to copy a struct, or to zero an array), so those names must exist too. */
+__asm__(".global memcpy\n.set memcpy, _memcpy\n.global memset\n.set memset, _memset");
