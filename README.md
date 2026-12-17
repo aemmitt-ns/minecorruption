@@ -26,7 +26,8 @@ Type `help` at the prompt.
 
 ## In the game
 
-- **Lock Computer** block, **Debugger** and **Programmer** items, all in the creative Redstone tab.
+- **Lock Computer** and **Plot Stake** blocks, **Debugger** and **Programmer** items, all in the
+  creative Redstone tab.
 - Right-click the computer for its terminal. Type a line and press Enter; `\xNN` enters a raw byte.
 - Right-click it holding the debugger for a debugger on a private copy of the machine.
   Nothing done there reaches the real block.
@@ -49,6 +50,13 @@ Type `help` at the prompt.
   working starter program. The program is saved with the block.
 - Whoever places a computer owns it. Only the owner, or an operator, can open the editor on
   it (and so read its source). Anyone can use its terminal or debug it.
+- **Plot Stake**: plant one to claim the 24 by 24 blocks around it, bottom of the world to the
+  top. In a plot only its owner and operators can break or place blocks, open containers or
+  edit signs. Visitors can still walk in and use doors, buttons, levers and computers.
+  Explosions do not damage plots. Holding a stake shows nearby plot edges (yours green,
+  others' orange) and, in white, what a stake planted where you stand would claim. Plots
+  can't overlap; each player gets one unless an operator raises the limit; breaking your
+  stake gives the plot up. A computer in your plot is yours to program.
 - Every face reads and emits redstone. Faces are relative to the screen: front, back,
   left and right (as you look at the screen), top, bottom.
 - The CPU runs 2,000 instructions per game tick. Machine state is saved with the world.
@@ -59,7 +67,8 @@ Type `help` at the prompt.
 - The block shows what it is doing: its screen has a prompt while it waits for input and a red
   cross if the program crashed, and a red light on the front (and a soft glow) is on while any
   face emits a signal. It clicks when the signal changes, whatever that signal is wired to.
-- `/minecorruption list`, `flash <pos> <firmware>`, `secret <pos> <password>`, `reboot <pos>`
+- `/minecorruption list`, `flash <pos> <firmware>`, `secret <pos> <password>`, `reboot <pos>`,
+  `plots list`, `plots remove <pos>`, `plots limit <count>`
   (needs the same permission as `/setblock`).
 
 ### Levels included

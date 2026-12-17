@@ -103,6 +103,9 @@ public class EditorTest implements FabricClientGameTest {
         input.pressKey(InputConstants.KEY_ESCAPE);
         ctx.waitTicks(5);
 
+        // plots are saved with the world too
+        server.runOnServer(s -> minecorruption.mod.Plots.of(s.overworld()).claim(s, new java.util.UUID(3, 3), "Tester", new BlockPos(200, 64, 200), true));
+
         // and it is saved with the world
         world.close();
         world = world.getWorldSave().open();
@@ -111,6 +114,8 @@ public class EditorTest implements FabricClientGameTest {
         check(server.computeOnServer(s -> computer(s).title()).equals("custom program"), "the custom program should survive a reload");
         check(server.computeOnServer(s -> computer(s).machine().state()) == Machine.State.HALTED && top(server) == 9,
                 "its machine state should survive too");
+        var saved = server.computeOnServer(s -> minecorruption.mod.Plots.of(s.overworld()).at(new BlockPos(205, 0, 195)));
+        check(saved != null && saved.ownerName().equals("Tester"), "the claimed plot should survive a reload: " + saved);
         input.resizeWindow(854, 480);
         world.close();
     }

@@ -10,6 +10,7 @@
     "main": ["minecorruption.mod.Minecorruption"],
     "client": ["minecorruption.mod.client.MinecorruptionClient"]
   },
+  "mixins": ["minecorruption.mixins.json"],
   "depends": {
     "fabricloader": ">=0.20.1",
     "minecraft": "~26.4",

@@ -7,6 +7,7 @@ import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.IdentifierArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.commands.suggestions.SuggestionProviders;
@@ -45,6 +46,35 @@ final class ModCommands {
                                     context.getSource().sendSuccess(() -> Component.literal("Security module password set."), false);
                                     return 1;
                                 }))))
+                .then(Commands.literal("plots")
+                        .then(Commands.literal("list").executes(context -> {
+                            StringBuilder out = new StringBuilder("Plots here (limit " + Plots.limit(context.getSource().getServer()) + " each):");
+                            java.util.List<Plots.Plot> plots = Plots.of(context.getSource().getLevel()).all();
+                            for (Plots.Plot plot : plots) {
+                                out.append("\n  ").append(plot.ownerName()).append(" at ").append(plot.stake().toShortString());
+                            }
+                            String text = plots.isEmpty() ? "No plots in this dimension." : out.toString();
+                            context.getSource().sendSuccess(() -> Component.literal(text), false);
+                            return plots.size();
+                        }))
+                        .then(Commands.literal("remove").then(Commands.argument("pos", BlockPosArgument.blockPos()).executes(context -> {
+                            Plots.Plot plot = Plots.of(context.getSource().getLevel()).at(BlockPosArgument.getBlockPos(context, "pos"));
+                            if (plot == null) {
+                                context.getSource().sendFailure(Component.literal("There is no plot there."));
+                                return 0;
+                            }
+                            // removing the stake releases the plot; if the stake is somehow gone, release it directly
+                            if (!context.getSource().getLevel().destroyBlock(plot.stake(), false)) Plots.of(context.getSource().getLevel()).release(plot.stake());
+                            Plots.of(context.getSource().getLevel()).release(plot.stake());
+                            context.getSource().sendSuccess(() -> Component.literal("Removed " + plot.ownerName() + "'s plot."), true);
+                            return 1;
+                        })))
+                        .then(Commands.literal("limit").then(Commands.argument("count", IntegerArgument.integer(0)).executes(context -> {
+                            int count = IntegerArgument.getInteger(context, "count");
+                            Plots.setLimit(context.getSource().getServer(), count);
+                            context.getSource().sendSuccess(() -> Component.literal("Each player may now hold " + count + " plot(s)."), true);
+                            return 1;
+                        }))))
                 .then(Commands.literal("reboot")
                         .then(Commands.argument("pos", BlockPosArgument.blockPos()).executes(context -> {
                             ComputerBlockEntity computer = computerAt(context);

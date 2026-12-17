@@ -158,7 +158,10 @@ public final class ComputerBlockEntity extends BlockEntity {
     }
 
     boolean mayProgram(ServerPlayer player) {
-        return player.getUUID().equals(owner) || player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
+        if (player.getUUID().equals(owner) || player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) return true;
+        // a computer standing in your plot is yours to program, whoever put it there
+        Plots.Plot plot = level instanceof ServerLevel serverLevel ? Plots.of(serverLevel).at(worldPosition) : null;
+        return plot != null && plot.owner().equals(player.getUUID());
     }
 
     void openEditor(ServerPlayer player) {

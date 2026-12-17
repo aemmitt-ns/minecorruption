@@ -1,0 +1,136 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "post": "minecorruption:block/plot_stake",
+    "particle": "minecorruption:block/plot_stake"
+  },
+  "elements": [
+    {
+      "from": [
+        5,
+        0,
+        5
+      ],
+      "to": [
+        11,
+        14,
+        11
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            2,
+            11,
+            16
+          ],
+          "texture": "#post"
+        },
+        "south": {
+          "uv": [
+            5,
+            2,
+            11,
+            16
+          ],
+          "texture": "#post"
+        },
+        "east": {
+          "uv": [
+            5,
+            2,
+            11,
+            16
+          ],
+          "texture": "#post"
+        },
+        "west": {
+          "uv": [
+            5,
+            2,
+            11,
+            16
+          ],
+          "texture": "#post"
+        },
+        "down": {
+          "uv": [
+            5,
+            2,
+            11,
+            8
+          ],
+          "texture": "#post"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        14,
+        4
+      ],
+      "to": [
+        12,
+        16,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4,
+            0,
+            12,
+            2
+          ],
+          "texture": "#post"
+        },
+        "south": {
+          "uv": [
+            4,
+            0,
+            12,
+            2
+          ],
+          "texture": "#post"
+        },
+        "east": {
+          "uv": [
+            4,
+            0,
+            12,
+            2
+          ],
+          "texture": "#post"
+        },
+        "west": {
+          "uv": [
+            4,
+            0,
+            12,
+            2
+          ],
+          "texture": "#post"
+        },
+        "up": {
+          "uv": [
+            4,
+            0,
+            12,
+            1
+          ],
+          "texture": "#post"
+        },
+        "down": {
+          "uv": [
+            4,
+            1,
+            12,
+            2
+          ],
+          "texture": "#post"
+        }
+      }
+    }
+  ]
+}

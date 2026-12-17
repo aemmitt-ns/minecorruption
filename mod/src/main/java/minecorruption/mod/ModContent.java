@@ -39,6 +39,16 @@ public final class ModContent {
     public static final Item PROGRAMMER = Registry.register(BuiltInRegistries.ITEM, PROGRAMMER_KEY,
             new Item(new Item.Properties().setId(PROGRAMMER_KEY).stacksTo(1)));
 
+    private static final ResourceKey<Block> PLOT_STAKE_KEY = ResourceKey.create(Registries.BLOCK, Minecorruption.id("plot_stake"));
+    private static final ResourceKey<Item> PLOT_STAKE_ITEM_KEY = ResourceKey.create(Registries.ITEM, Minecorruption.id("plot_stake"));
+
+    /** Planted in the ground to claim the plot around it. */
+    public static final Block PLOT_STAKE = Registry.register(BuiltInRegistries.BLOCK, PLOT_STAKE_KEY,
+            new PlotStakeBlock(BlockBehaviour.Properties.of().strength(1.0f).noOcclusion().setId(PLOT_STAKE_KEY)));
+
+    public static final Item PLOT_STAKE_ITEM = Registry.register(BuiltInRegistries.ITEM, PLOT_STAKE_ITEM_KEY,
+            new BlockItem(PLOT_STAKE, new Item.Properties().setId(PLOT_STAKE_ITEM_KEY).useBlockDescriptionPrefix()));
+
     public static final BlockEntityType<ComputerBlockEntity> COMPUTER_ENTITY = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, Minecorruption.id("computer"),
             FabricBlockEntityTypeBuilder.create(ComputerBlockEntity::new, COMPUTER).build());
@@ -50,6 +60,7 @@ public final class ModContent {
             output.accept(COMPUTER_ITEM);
             output.accept(DEBUGGER);
             output.accept(PROGRAMMER);
+            output.accept(PLOT_STAKE_ITEM);
         });
     }
 }

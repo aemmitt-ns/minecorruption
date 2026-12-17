@@ -192,4 +192,22 @@ png(OUT / "item/programmer.png", art([
     "parent": "minecraft:item/generated", "textures": {"layer0": "minecorruption:item/programmer"}}, indent=2) + "\n")
 (ASSETS / "items/programmer.json").write_text(json.dumps({
     "model": {"type": "minecraft:model", "model": "minecorruption:item/programmer"}}) + "\n")
+
+# the plot stake: a striped surveyor's post with a cap
+CASE.update({"w": (236, 236, 230, 255), "s": (200, 52, 44, 255), "c": (70, 60, 52, 255), "t": (232, 196, 80, 255)})
+png(OUT / "block/plot_stake.png", art(
+    ["tttttttttttttttt", "cccccccccccccccc"] + ["ssssssssssssssss" if (r // 2) % 2 == 0 else "wwwwwwwwwwwwwwww" for r in range(14)], CASE))
+sides = {face: {"uv": [5, 2, 11, 16], "texture": "#post"} for face in ("north", "south", "east", "west")}
+cap_sides = {face: {"uv": [4, 0, 12, 2], "texture": "#post"} for face in ("north", "south", "east", "west")}
+(ASSETS / "models/block/plot_stake.json").write_text(json.dumps({
+    "parent": "minecraft:block/block",
+    "textures": {"post": "minecorruption:block/plot_stake", "particle": "minecorruption:block/plot_stake"},
+    "elements": [
+        {"from": [5, 0, 5], "to": [11, 14, 11], "faces": dict(sides, down={"uv": [5, 2, 11, 8], "texture": "#post"})},
+        {"from": [4, 14, 4], "to": [12, 16, 12], "faces": dict(cap_sides, up={"uv": [4, 0, 12, 1], "texture": "#post"},
+                                                                 down={"uv": [4, 1, 12, 2], "texture": "#post"})},
+    ],
+}, indent=2) + "\n")
+(ASSETS / "blockstates/plot_stake.json").write_text(json.dumps({"variants": {"": {"model": "minecorruption:block/plot_stake"}}}, indent=2) + "\n")
+(ASSETS / "items/plot_stake.json").write_text(json.dumps({"model": {"type": "minecraft:model", "model": "minecorruption:block/plot_stake"}}) + "\n")
 print("wrote textures, models and blockstates under", ASSETS)
