@@ -19,6 +19,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.level.Level;
@@ -26,7 +27,7 @@ import net.minecraft.world.level.Level;
 /**
  * A disk, as an item. Its bytes and write-protect tab are kept in the item's custom
  * data; its label is the item's name, so an anvil can relabel it. A client without
- * the mod sees a music disc.
+ * the mod sees a music disc, with the same description as lore.
  */
 public final class DiskItem extends Item implements PolymerItem, PolymerClientDecoded {
     private static final String BYTES = "minecorruption_disk", PROTECTED = "minecorruption_protected";
@@ -73,18 +74,31 @@ public final class DiskItem extends Item implements PolymerItem, PolymerClientDe
         return InteractionResult.SUCCESS;
     }
 
-    @Override public Item getPolymerItem(ItemStack stack, PacketContext context) { return Items.MUSIC_DISC_13; }
+    @Override public Item getPolymerItem(ItemStack stack, PacketContext context) { return ModClients.hasMod(context) ? this : Items.MUSIC_DISC_13; }
     @Override public boolean canSyncRawToClient(PacketContext context) { return ModClients.hasMod(context); }
+
+    /** A client with the mod is sent the disk itself, and writes the tooltip below from it. */
+    @Override public ItemStack getPolymerItemStack(ItemStack stack, TooltipFlag tooltip, PacketContext context, HolderLookup.Provider lookup) {
+        return ModClients.hasMod(context) ? stack : PolymerItem.super.getPolymerItemStack(stack, tooltip, context, lookup);
+    }
+
+    @Override public void appendHoverText(ItemStack stack, Item.TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display,
+            java.util.function.Consumer<Component> lines, TooltipFlag flag) {
+        describe(read(stack)).forEach(lines);
+    }
+
+    private static List<Component> describe(Disk disk) {
+        List<Component> lines = new ArrayList<>();
+        lines.add(line(disk.used() == 0 ? "Blank" : disk.used() + " of " + Disk.SIZE + " bytes used"));
+        if (disk.writeProtected()) lines.add(line("Write-protected"));
+        return lines;
+    }
 
     @Override public void modifyBasePolymerItemStack(ItemStack out, ItemStack original, PacketContext context, HolderLookup.Provider lookup) {
         out.set(DataComponents.ITEM_NAME, Component.literal("Disk"));
         out.remove(DataComponents.JUKEBOX_PLAYABLE);        // it stands in for a music disc, but it is not one
         out.remove(DataComponents.CUSTOM_DATA);             // the client has no use for the contents
-        Disk disk = read(original);
-        List<Component> lore = new ArrayList<>();
-        lore.add(line(disk.used() == 0 ? "Blank" : disk.used() + " of " + Disk.SIZE + " bytes used"));
-        if (disk.writeProtected()) lore.add(line("Write-protected"));
-        out.set(DataComponents.LORE, new ItemLore(lore));
+        out.set(DataComponents.LORE, new ItemLore(describe(read(original))));
     }
 
     private static Component line(String text) {

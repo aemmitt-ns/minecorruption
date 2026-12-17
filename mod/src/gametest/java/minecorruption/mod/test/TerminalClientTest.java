@@ -73,6 +73,34 @@ public class TerminalClientTest implements FabricClientGameTest {
             }
         }
         check(look(server, COMPUTER).equals("prompt/false"), "a waiting computer should show its prompt, unlit: " + look(server, COMPUTER));
+
+        // placing one by hand: the client draws its own guess at once, before the server answers,
+        // and that guess must be a computer too, not the stand-in
+        BlockPos spot = new BlockPos(3, 199, 2);
+        server.runCommand("item replace entity @p weapon.mainhand with minecorruption:computer");
+        ctx.waitTicks(5);
+        String holding = ctx.computeOnClient(c -> net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(c.player.getMainHandItem().getItem()).toString());
+        check(holding.equals("minecorruption:computer"), "a client with the mod should hold the real item, not its stand-in: " + holding);
+        input.lookAt(spot);
+        ctx.waitTicks(2);
+        // where the block will go: against whichever face of the floor block the crosshair is on
+        BlockPos target = ctx.computeOnClient(c -> {
+            net.minecraft.world.phys.BlockHitResult hit = (net.minecraft.world.phys.BlockHitResult) c.hitResult;
+            return hit.getBlockPos().relative(hit.getDirection());
+        });
+        input.pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+        boolean guessed = false;
+        for (int tick = 0; tick < 6; tick++) {
+            String placed = ctx.computeOnClient(c -> c.level.getBlockState(target).toString());
+            check(!placed.contains("furnace"), "a computer being placed must never look like its stand-in (tick " + tick + "): " + placed);
+            guessed |= placed.contains("minecorruption:computer");
+            ctx.waitTicks(1);
+        }
+        check(guessed && server.computeOnServer(s -> s.overworld().getBlockState(target).is(minecorruption.mod.ModContent.COMPUTER)),
+                "the computer should have been placed at " + target);
+        server.runCommand("setblock " + target.getX() + " " + target.getY() + " " + target.getZ() + " minecraft:air");
+        server.runCommand("item replace entity @p weapon.mainhand with minecraft:air");
+        ctx.waitTicks(3);
         ctx.takeScreenshot("1-world-locked");
 
         // the block's own terminal
@@ -135,10 +163,11 @@ public class TerminalClientTest implements FabricClientGameTest {
         check(signal(server) == 0, "reboot should close the door");
         server.runCommand("item replace entity @p weapon.mainhand with minecorruption:debugger");
         ctx.waitTicks(5);
-        // Items always travel as a vanilla stand-in; what makes one look right is the name and model it carries.
-        String held = ctx.computeOnClient(c -> c.player.getMainHandItem().getHoverName().getString() + " / model "
+        // a client with the mod holds the real item, under its own name and model
+        String held = ctx.computeOnClient(c -> c.player.getMainHandItem().getHoverName().getString() + " / "
+                + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(c.player.getMainHandItem().getItem()) + " / model "
                 + c.player.getMainHandItem().get(net.minecraft.core.component.DataComponents.ITEM_MODEL));
-        check(held.startsWith("Debugger") && held.contains("minecorruption:debugger"), "the debugger should be named and use its own model, saw " + held);
+        check(held.startsWith("Debugger / minecorruption:debugger") && held.endsWith("minecorruption:debugger"), "the debugger should be the real item, named, with its own model: " + held);
         input.lookAt(COMPUTER);
         ctx.waitTicks(2);
         input.pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);

@@ -43,8 +43,7 @@ public class DiskTest implements FabricClientGameTest {
         input.resizeWindow(1280, 720);
 
         // a client with the mod holds a real disk, described on its tooltip
-        String held = ctx.computeOnClient(c -> c.player.getMainHandItem().getHoverName().getString() + " / "
-                + c.player.getMainHandItem().get(net.minecraft.core.component.DataComponents.LORE));
+        String held = tooltip(ctx);
         check(held.startsWith("Disk") && held.contains("Blank"), "a new disk should be named and say it is blank: " + held);
         ctx.takeScreenshot("d1-disk-in-hand");
 
@@ -76,7 +75,7 @@ public class DiskTest implements FabricClientGameTest {
         check(server.computeOnServer(s -> computer(s, NOTEPAD).disk() == null), "Eject should empty the drive");
         String note = server.computeOnServer(s -> new String(DiskItem.read(player(s).getMainHandItem()).data(), 0, 16, StandardCharsets.ISO_8859_1));
         check(note.equals("meet at the mine"), "the disk in hand should carry the note, has: " + note);
-        held = ctx.computeOnClient(c -> String.valueOf(c.player.getMainHandItem().get(net.minecraft.core.component.DataComponents.LORE)));
+        held = tooltip(ctx);
         check(held.contains("16 of 4096"), "the tooltip should say how full the disk is: " + held);
 
         // sneak and use it in the air: the write-protect tab
@@ -162,6 +161,18 @@ public class DiskTest implements FabricClientGameTest {
         check(dropped == 1, "a broken computer should drop its disk, found " + dropped);
         input.resizeWindow(854, 480);
         world.close();
+    }
+
+    /** Every line of the held item's tooltip, as the player would read it. */
+    private static String tooltip(ClientGameTestContext ctx) {
+        return ctx.computeOnClient(c -> {
+            StringBuilder all = new StringBuilder();
+            for (net.minecraft.network.chat.Component line : c.player.getMainHandItem().getTooltipLines(
+                    net.minecraft.world.item.Item.TooltipContext.of(c.level), c.player, net.minecraft.world.item.TooltipFlag.NORMAL)) {
+                all.append(line.getString()).append(" / ");
+            }
+            return all.toString();
+        });
     }
 
     private static void use(ClientGameTestContext ctx, TestInput input, BlockPos pos) {

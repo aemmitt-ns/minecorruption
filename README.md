@@ -119,8 +119,7 @@ Two checks cover this:
 - `./gradlew :mod:runClientGameTest -PnoMod` clicks through the dialogs and takes screenshots,
   using a client that only tells the server it has no mod.
 
-A client that does have the mod is sent the real blocks and never the stand-ins; items stay
-vanilla items underneath but carry their real name and model.
+A client that does have the mod is sent the real blocks and items, never the stand-ins.
 
 ### Levels included
 

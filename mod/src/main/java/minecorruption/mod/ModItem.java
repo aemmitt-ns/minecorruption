@@ -9,11 +9,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.block.Block;
 
 /**
  * Our items, as seen by a client without the mod: a vanilla item standing in for each,
- * carrying the proper name. A client with the mod turns it back into the real item.
+ * carrying the proper name. A client with the mod is sent the real item.
  */
 public final class ModItem {
     private ModItem() {}
@@ -29,8 +30,13 @@ public final class ModItem {
             this.name = name;
         }
 
-        @Override public Item getPolymerItem(ItemStack stack, PacketContext context) { return standIn; }
+        @Override public Item getPolymerItem(ItemStack stack, PacketContext context) { return ModClients.hasMod(context) ? this : standIn; }
         @Override public boolean canSyncRawToClient(PacketContext context) { return ModClients.hasMod(context); }
+
+        /** A client with the mod is sent the item itself; anything else it would draw, and place, would be the stand-in. */
+        @Override public ItemStack getPolymerItemStack(ItemStack stack, TooltipFlag tooltip, PacketContext context, HolderLookup.Provider lookup) {
+            return ModClients.hasMod(context) ? stack : PolymerItem.super.getPolymerItemStack(stack, tooltip, context, lookup);
+        }
 
         @Override public void modifyBasePolymerItemStack(ItemStack out, ItemStack original, PacketContext context, HolderLookup.Provider lookup) {
             out.set(DataComponents.ITEM_NAME, Component.literal(name));
@@ -48,8 +54,13 @@ public final class ModItem {
             this.name = name;
         }
 
-        @Override public Item getPolymerItem(ItemStack stack, PacketContext context) { return standIn; }
+        @Override public Item getPolymerItem(ItemStack stack, PacketContext context) { return ModClients.hasMod(context) ? this : standIn; }
         @Override public boolean canSyncRawToClient(PacketContext context) { return ModClients.hasMod(context); }
+
+        /** A client with the mod is sent the item itself; anything else it would draw, and place, would be the stand-in. */
+        @Override public ItemStack getPolymerItemStack(ItemStack stack, TooltipFlag tooltip, PacketContext context, HolderLookup.Provider lookup) {
+            return ModClients.hasMod(context) ? stack : PolymerItem.super.getPolymerItemStack(stack, tooltip, context, lookup);
+        }
 
         @Override public void modifyBasePolymerItemStack(ItemStack out, ItemStack original, PacketContext context, HolderLookup.Provider lookup) {
             out.set(DataComponents.ITEM_NAME, Component.literal(name));
