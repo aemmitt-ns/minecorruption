@@ -1,0 +1,13 @@
+# The quiz asks random questions, so fix the random numbers first: with seed 1
+# the questions are always 6 x 8 and then 4 x 6.
+seed 1
+expect What is 6 x 8?
+type 47
+expect Not quite.
+signal back 0
+
+expect What is 4 x 6?
+type 24
+expect Correct.
+signal back 15
+state finished

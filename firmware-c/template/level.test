@@ -1,0 +1,12 @@
+# What the level should do, checked by:  ./mc test LEVEL
+# Each line is one step; see firmware-c/README.md for the full list.
+
+expect Password?
+type wrong guess
+expect Wrong.
+signal back 0
+
+type change me
+expect Correct.
+signal back 15
+state finished

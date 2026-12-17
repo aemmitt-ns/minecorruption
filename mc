@@ -1,0 +1,141 @@
+#!/bin/sh
+# mc -- write, build, run, debug and test C levels outside the game.
+#
+#   ./mc new NAME          start a level from the template, in firmware-c/levels/NAME/
+#   ./mc build [NAME...]   compile levels (all of them if none are named)
+#   ./mc run NAME          use the level as a player would
+#   ./mc debug NAME        open it in the debugger
+#   ./mc test [NAME...]    run each level's .test scripts
+#   ./mc list              list the levels
+#   ./mc ship NAME...      copy built levels into the mod, so the next mod build includes them
+#   ./mc pack [NAME...]    make a datapack of levels, to drop into a world without rebuilding the mod
+#
+# run and debug accept:  --secret TEXT  (the security module's password)   --seed N  (repeatable random numbers)
+#
+# Needs TI's msp430-gcc in msp430-gcc/ (or set MSP430_GCC) and a JDK (or set JAVA_HOME).
+set -e
+cd "$(dirname "$0")"
+
+: "${JAVA_HOME:=/opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home}"
+: "${MSP430_GCC:=$PWD/msp430-gcc}"
+export JAVA_HOME
+GCC_BIN="$MSP430_GCC/bin"
+SDK=firmware-c/sdk
+LEVELS=firmware-c/levels
+OUT=build/firmware-c
+JAR=core/build/libs/core-0.1.0.jar
+SHIPPED=core/src/main/resources/minecorruption/firmware
+
+die() { echo "mc: $*" >&2; exit 1; }
+
+# The emulator and debugger: rebuilt only when their source has changed.
+emulator() {
+    if [ ! -f "$JAR" ] || [ -n "$(find core/src/main -newer "$JAR" -print -quit)" ]; then
+        ./gradlew :core:jar -q --console=plain || die "could not build the emulator"
+    fi
+    "$JAVA_HOME/bin/java" -cp "$JAR" minecorruption.core.cli.Main "$@"
+}
+
+all_levels() { for d in "$LEVELS"/*/; do [ -d "$d" ] && basename "$d"; done; }
+
+# NAMES, or every level if none were given.
+names() { if [ $# -gt 0 ]; then echo "$@"; else all_levels; fi; }
+
+build_one() {
+    name=$1
+    dir=$LEVELS/$name
+    [ -d "$dir" ] || die "no level called $name (looked in $dir)"
+    [ -x "$GCC_BIN/msp430-elf-gcc" ] || die "msp430-elf-gcc not found in $GCC_BIN; set MSP430_GCC to the toolchain folder"
+    out=$OUT/$name
+    mkdir -p "$out"
+    # a level can ask for extra compiler options with a comment:  // mc-cflags: -O0
+    extra=$(sed -n 's/.*mc-cflags:[[:space:]]*\(.*\)/\1/p' "$dir"/*.c | sed 's/[[:space:]]*\*\/.*//' | head -1)
+    # shellcheck disable=SC2086
+    "$GCC_BIN/msp430-elf-gcc" -mcpu=msp430 -mhwmult=none -Os -Wall -Wextra -ffreestanding \
+        -ffunction-sections -fdata-sections -nostartfiles -nostdlib $extra \
+        -I "$SDK" -T "$SDK/mc.ld" -Wl,--gc-sections \
+        "$SDK/crt0.S" "$SDK/mc.c" "$dir"/*.c -lmul_none -lgcc -o "$out/$name.elf"
+    "$GCC_BIN/msp430-elf-objcopy" -O ihex "$out/$name.elf" "$out/$name.hex"
+    "$GCC_BIN/msp430-elf-nm" --defined-only "$out/$name.elf" | grep -i ' [tdbr] ' | sort > "$out/$name.sym"
+    "$GCC_BIN/msp430-elf-objdump" -d "$out/$name.elf" > "$out/$name.lst"
+    rm -f "$out/$name.hints"
+    [ -f "$dir/$name.hints" ] && cp "$dir/$name.hints" "$out/$name.hints"
+    "$GCC_BIN/msp430-elf-size" "$out/$name.elf" | tail -1 | awk -v n="$name" '{printf "built %s: %d bytes of code, %d of data\n", n, $1, $2 + $3}'
+}
+
+command=${1:-help}
+[ $# -gt 0 ] && shift
+
+case "$command" in
+new)
+    [ $# -eq 1 ] || die "usage: ./mc new NAME"
+    case "$1" in *[!a-z0-9_]*|"") die "level names use lower-case letters, digits and _ only";; esac
+    dir=$LEVELS/$1
+    [ -e "$dir" ] && die "$dir already exists"
+    mkdir -p "$dir"
+    for ext in c hints test; do sed "s/LEVEL/$1/g" "firmware-c/template/level.$ext" > "$dir/$1.$ext"; done
+    echo "created $dir/"
+    echo "  $1.c      the program          $1.hints  hints for the debugger"
+    echo "  $1.test   what it should do"
+    echo "next:  ./mc test $1    ./mc run $1    ./mc debug $1"
+    ;;
+build)
+    for n in $(names "$@"); do build_one "$n"; done
+    ;;
+run|debug)
+    [ $# -ge 1 ] || die "usage: ./mc $command NAME [--secret TEXT] [--seed N]"
+    n=$1; shift
+    build_one "$n"
+    emulator "$command" "$OUT/$n/$n.hex" "$@"
+    ;;
+test)
+    failed=0
+    for n in $(names "$@"); do
+        build_one "$n" > /dev/null
+        scripts=$(ls "$LEVELS/$n"/*.test 2>/dev/null || true)
+        if [ -z "$scripts" ]; then echo "     $n has no .test scripts"; continue; fi
+        # shellcheck disable=SC2086
+        emulator test "$OUT/$n/$n.hex" $scripts || failed=1
+    done
+    exit $failed
+    ;;
+list)
+    for n in $(all_levels); do
+        printf '%-16s %s\n' "$n" "$(sed -n '1s|^/\* *||; 1s| *\*/ *$||; 1p' "$LEVELS/$n/$n.c" 2>/dev/null)"
+    done
+    ;;
+ship)
+    [ $# -ge 1 ] || die "usage: ./mc ship NAME..."
+    for n in "$@"; do
+        build_one "$n"
+        cp "$OUT/$n/$n.hex" "$OUT/$n/$n.sym" "$SHIPPED/"
+        rm -f "$SHIPPED/$n.hints"
+        [ -f "$OUT/$n/$n.hints" ] && cp "$OUT/$n/$n.hints" "$SHIPPED/"
+        echo "shipped $n: the mod will include it as minecorruption:$n next time it is built"
+    done
+    ;;
+pack)
+    namespace=custom
+    if [ "${1:-}" = "--namespace" ]; then namespace=$2; shift 2; fi
+    pack=build/datapack/minecorruption-levels
+    target=$pack/data/$namespace/minecorruption/firmware/msp430
+    rm -rf "$pack"
+    mkdir -p "$target"
+    # 129 is the data pack format of Minecraft 26.4
+    printf '{\n  "pack": {\n    "description": "Minecorruption levels",\n    "min_format": 129,\n    "max_format": 129\n  }\n}\n' > "$pack/pack.mcmeta"
+    for n in $(names "$@"); do
+        build_one "$n" > /dev/null
+        cp "$OUT/$n/$n.hex" "$OUT/$n/$n.sym" "$target/"
+        [ -f "$OUT/$n/$n.hints" ] && cp "$OUT/$n/$n.hints" "$target/"
+        echo "packed $namespace:$n"
+    done
+    echo "datapack: $pack"
+    echo "copy that folder into a world's datapacks folder, then /reload and /minecorruption flash <pos> $namespace:<name>"
+    ;;
+help|-h|--help)
+    sed -n '2,/^set -e/{/^set -e/d; s/^# \{0,1\}//; p;}' "$0"
+    ;;
+*)
+    die "unknown command '$command'; try ./mc help"
+    ;;
+esac

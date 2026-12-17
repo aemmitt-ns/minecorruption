@@ -6,3 +6,4 @@
 _start: mov     #__stack, r1
         call    #main
         bis     #0x10, r2           ; CPUOFF
+        nop

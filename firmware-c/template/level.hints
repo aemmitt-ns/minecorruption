@@ -1,0 +1,4 @@
+The first hint: a nudge, not the answer. The debugger's "hint" command gives
+these out one at a time, in order.
+---
+The second hint. Separate hints with a line of three dashes.

@@ -1,0 +1,94 @@
+# Writing levels in C
+
+Everything for writing a lock's program in C on your own computer, trying it in the
+emulator and debugger from the command line, and getting it into the game.
+
+You need TI's msp430-gcc ("toolchain only" download) unpacked as `msp430-gcc/` at the top
+of the project, and a JDK. If either lives elsewhere, set `MSP430_GCC` or `JAVA_HOME`.
+
+## The loop
+
+    ./mc new mylock          # creates firmware-c/levels/mylock/ from the template
+    ./mc run mylock          # use it as a player would
+    ./mc debug mylock        # the same debugger as in the game
+    ./mc test mylock         # check it against mylock.test
+
+`./mc` rebuilds whatever it needs first. `./mc help` lists every command.
+
+A level is a folder in `levels/` holding:
+
+| File            | What it is                                                              |
+|-----------------|-------------------------------------------------------------------------|
+| `mylock.c`      | the program (more `.c` files in the folder are compiled in too)         |
+| `mylock.hints`  | optional hints for the debugger's `hint` command, separated by `---` lines |
+| `mylock.test`   | optional test scripts (any number of `*.test` files)                    |
+
+Building puts `mylock.elf`, `.hex`, `.sym` and `.lst` (a full disassembly) in
+`build/firmware-c/mylock/`.
+
+## Running and debugging
+
+    ./mc run mylock --secret swordfish --seed 7
+
+`run` shows what the lock prints, a `>` prompt when it wants input, and a line whenever its
+redstone changes. Type `\xNN` for a raw byte. `--secret` sets the security module's
+password and `--seed` makes the random numbers repeat.
+
+`debug` takes the same options and gives the in-game debugger's commands: `help` lists them,
+and names from your program work as addresses (`b main`, `read answer`).
+
+## Test scripts
+
+One step per line. Before each check the program is run until it stops or settles.
+
+| Step              | Meaning                                                             |
+|-------------------|---------------------------------------------------------------------|
+| `expect TEXT`     | the program prints TEXT, somewhere after the last thing matched     |
+| `absent TEXT`     | TEXT has not been printed since the last `expect`                   |
+| `type TEXT`       | answer its prompt (`\xNN` for a byte; `type` alone is an empty line) |
+| `signal FACE N`   | it emits redstone strength N from FACE                              |
+| `input FACE N`    | a signal of strength N arrives at FACE                              |
+| `state WHAT`      | `waiting`, `finished`, `fault` or `running`                         |
+| `secret TEXT`     | set the security module's password                                  |
+| `seed N`          | make its random numbers repeatable                                  |
+| `reboot`          | restart it                                                          |
+| `# ...`           | a comment                                                           |
+
+Faces are `front back left right top bottom`. `./mc test` with no name runs every level's
+scripts, and exits non-zero if any fail, so it can be used as a check before sharing levels.
+
+## The library
+
+`sdk/mc.h` is the whole reference and is short enough to read. In outline:
+
+- **Terminal**: `mc_puts`, `mc_putc`, `mc_put_dec`, `mc_put_hex`, `mc_gets`, `mc_parse_dec`, `mc_parse_hex`
+- **Redstone**: `mc_redstone(face, level)`, `mc_redstone_in(face)`
+- **Random numbers**: `mc_random`, `mc_random_below`
+- **Security module**: `mc_check_password`, `mc_open_with_password`
+- **Memory protection**: `mc_protect_pages`, `mc_protect_on`
+- **Strings**: `strlen`, `strcmp`, `memcpy`, `memset`
+- **Stopping**: `mc_halt`, or return from `main`
+
+There is no C standard library, so no `printf` or `malloc`. Multiplication and division
+work. `int` is 16 bits.
+
+Memory: your variables start at `0x2000`, the stack grows down from `0x4400`, and code
+starts at `0x4400`. `sdk/mc.ld` sets this and `sdk/crt0.S` is the three instructions that
+run before `main`.
+
+To give one level different compiler options, put a comment in its `.c` file:
+
+    // mc-cflags: -O0
+
+## Getting a level into the game
+
+Two ways:
+
+- **Into the mod**: `./mc ship mylock` copies the built level into the mod's resources. After
+  the next mod build it is `minecorruption:mylock`.
+- **As a datapack**, with no rebuild: `./mc pack mylock` (or `./mc pack` for all levels)
+  makes `build/datapack/minecorruption-levels/`. Copy that folder into a world's `datapacks`
+  folder, run `/reload`, and the level is `custom:mylock`. Use `--namespace NAME` first to
+  choose a different prefix.
+
+Either way, put it on a computer with `/minecorruption flash <pos> <name>`.

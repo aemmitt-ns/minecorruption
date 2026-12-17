@@ -137,15 +137,10 @@ Each has hints (`hint` in the debugger). The building comes from `tools/gen_stat
 
 ### Writing firmware in C
 
-`firmware-c/` holds everything C firmware needs: `mc.h` (the device registers and small
-helpers), `crt0.S` (startup) and `mc.ld` (memory layout: data from `0x2000`, stack below
-`0x4400`, code from `0x4400`). Put a `.c` file there and run
-
-    tools/build-c-firmware.sh
-
-It needs TI's msp430-gcc ("toolchain only" download) unpacked as `msp430-gcc/` at the top of
-the project, which git ignores; or set `MSP430_GCC` to a copy elsewhere. Each program becomes a `.hex` and a `.sym` next to
-the assembly levels, and both are committed, so building the mod does not need the compiler.
+`./mc` is a small kit for writing levels in C outside the game: `./mc new NAME` starts one,
+and `./mc run`, `./mc debug` and `./mc test` try it in the emulator from the command line.
+`./mc ship` and `./mc pack` get it into the mod or a datapack. See
+[firmware-c/README.md](firmware-c/README.md).
 
 ## The machine (MSP430)
 
