@@ -6,6 +6,15 @@
  *
  * Everything the machine does is a memory-mapped register, listed at the bottom.
  * The functions are small wrappers, and you can use the registers directly instead.
+ *
+ * The machine: a 16-bit MSP430. int and pointers are 16 bits, char is 8, long is 32.
+ * It runs about 40,000 instructions a second in the game. Memory is 64 KB:
+ *
+ *     0x0020-0x006f   the device registers at the bottom of this file
+ *     0x2000-         your global variables
+ *          -0x43ff    the stack, which starts at 0x4400 and grows downward
+ *     0x4400-         your program, then the library
+ *     0xfffe          the address the machine starts running at
  */
 #ifndef MC_H
 #define MC_H
@@ -17,84 +26,195 @@ typedef __SIZE_TYPE__ size_t;
  * the level's own code from the furniture. In C you still write the plain name. */
 #define MC_LIB(name) __asm__("_" #name)
 
-/* ---- the terminal ------------------------------------------------------- */
 
+/* ---- the terminal -------------------------------------------------------
+ *
+ * What the player sees when they right-click the computer. Output appears as it is
+ * printed. There is no cursor control: text only ever goes at the end.
+ */
+
+/* Prints one character. '\n' starts a new line. */
 void mc_putc(char c) MC_LIB(mc_putc);
-void mc_puts(const char *s) MC_LIB(mc_puts);                /* no newline added */
-void mc_put_dec(unsigned value) MC_LIB(mc_put_dec);            /* 0 to 65535 */
-void mc_put_hex(unsigned value) MC_LIB(mc_put_hex);            /* always four digits */
 
-/* Waits for the player to type a line. Stores at most max characters and then a 0,
- * so buf needs room for max + 1. Returns the number of characters stored.
- * Nothing stops you passing a max bigger than the buffer: that is your bug to write. */
+/* Prints a string. Unlike the standard puts, it does not add a newline. */
+void mc_puts(const char *s) MC_LIB(mc_puts);
+
+/* Prints a number in decimal, with no padding: 0, 7, 65535. */
+void mc_put_dec(unsigned value) MC_LIB(mc_put_dec);
+
+/* Prints a number as exactly four lower-case hex digits: 0000, 00ff, beef. */
+void mc_put_hex(unsigned value) MC_LIB(mc_put_hex);
+
+/* Asks the player for a line and waits, for as long as it takes, until they answer.
+ *
+ *   buf   where to put what they typed
+ *   max   the most characters to accept; anything typed beyond that is thrown away
+ *
+ * A 0 is stored after the last character, so buf needs room for max + 1.
+ * Returns the number of characters stored, not counting that 0. An empty line gives 0.
+ * The Enter key itself is not stored.
+ *
+ * Nothing checks max against the real size of buf. Pass a max that is too big and the
+ * extra characters overwrite whatever lies after buf in memory.
+ *
+ * The player can type \xNN to send any byte, including 00, so do not assume the
+ * input is printable text or that strlen(buf) equals the return value. */
 unsigned mc_gets(char *buf, unsigned max) MC_LIB(mc_gets);
 
-unsigned mc_parse_dec(const char *s) MC_LIB(mc_parse_dec);       /* stops at the first non-digit */
-unsigned mc_parse_hex(const char *s) MC_LIB(mc_parse_hex);       /* 0-9, a-f, A-F */
+/* Reads a decimal number from the start of a string, stopping at the first character
+ * that is not a digit. "42abc" gives 42; "abc" gives 0. Values past 65535 wrap round. */
+unsigned mc_parse_dec(const char *s) MC_LIB(mc_parse_dec);
 
-/* ---- redstone ----------------------------------------------------------- */
+/* The same for hex digits, in either case, with no "0x" in front. "1f" gives 31. */
+unsigned mc_parse_hex(const char *s) MC_LIB(mc_parse_hex);
 
-/* Faces are relative to the screen; left and right are as you look at it. */
-enum { MC_FRONT, MC_BACK, MC_LEFT, MC_RIGHT, MC_TOP, MC_BOTTOM };
 
-unsigned char mc_redstone_in(int face) MC_LIB(mc_redstone_in);                 /* signal arriving, 0-15 */
-void mc_redstone(int face, unsigned char level) MC_LIB(mc_redstone);        /* signal to emit, 0-15 */
+/* ---- redstone -----------------------------------------------------------
+ *
+ * The computer has six faces, and each one can both read the redstone signal arriving
+ * at it and emit a signal of its own. Signal strengths run from 0 (off) to 15 (full).
+ *
+ * Faces are named from the point of view of someone standing in front of the
+ * computer, looking at its screen:
+ *
+ *     value  name        which face
+ *       0    MC_FRONT    the screen, facing you
+ *       1    MC_BACK     the far side, directly behind the screen
+ *       2    MC_LEFT     the side on your left
+ *       3    MC_RIGHT    the side on your right
+ *       4    MC_TOP      the top
+ *       5    MC_BOTTOM   the underside
+ *
+ * So they turn with the block: MC_BACK is always behind the screen, whichever
+ * compass direction that happens to be.
+ */
+enum { MC_FRONT = 0, MC_BACK = 1, MC_LEFT = 2, MC_RIGHT = 3, MC_TOP = 4, MC_BOTTOM = 5 };
 
-/* ---- random numbers ----------------------------------------------------- */
+/* The strength of the signal arriving at a face, 0 to 15, right now.
+ * A lever or button on the block touching that face reads as 15 while it is on.
+ * Redstone dust loses 1 for every block it travels, so a distant lever reads lower.
+ *
+ * A face that is emitting into redstone dust reads its own signal back, so use
+ * different faces for input and output. */
+unsigned char mc_redstone_in(int face) MC_LIB(mc_redstone_in);
 
-unsigned mc_random(void) MC_LIB(mc_random);                   /* 0 to 65535 */
-unsigned mc_random_below(unsigned n) MC_LIB(mc_random_below);       /* 0 to n-1 */
+/* Sets the strength a face emits, 0 to 15, until you change it again. 0 turns it off.
+ * The signal behaves like a redstone block's on that one face: it powers dust, lamps,
+ * doors, pistons and so on that touch it, but not through a solid block.
+ * All faces start at 0, and return to 0 when the computer is rebooted.
+ * Only the low four bits of level are used. */
+void mc_redstone(int face, unsigned char level) MC_LIB(mc_redstone);
 
-/* ---- the security module ------------------------------------------------ */
 
-/* The module holds a password that is not in this machine's memory (it is set on the
- * block, in the editor or with /minecorruption secret). These ask it about an attempt. */
-int mc_check_password(const char *attempt) MC_LIB(mc_check_password);                 /* 1 if right */
-int mc_open_with_password(const char *attempt, int face) MC_LIB(mc_open_with_password);   /* if right, the module itself drives that face to 15 */
+/* ---- random numbers -----------------------------------------------------
+ *
+ * Unpredictable, and different in a debugger's copy of the machine from the real
+ * one, so a player cannot learn what the real lock will roll by watching the copy.
+ */
 
-/* ---- memory protection --------------------------------------------------- */
+/* A random number from 0 to 65535. */
+unsigned mc_random(void) MC_LIB(mc_random);
 
-#define MC_WRITE   1
-#define MC_EXECUTE 2
+/* A random number from 0 to n-1. mc_random_below(6) + 1 is a dice roll. n must not be 0. */
+unsigned mc_random_below(unsigned n) MC_LIB(mc_random_below);
 
-/* Memory is in pages of 256 bytes; page n is addresses n*256 to n*256+255.
- * Set what each page allows, then switch protection on. With lock set it cannot be
- * changed again until the machine is rebooted. */
+
+/* ---- the security module ------------------------------------------------
+ *
+ * A separate device that holds one password. The password is not in this machine's
+ * memory, so the debugger cannot read it; and a debugger's copy of the machine is not
+ * given it at all, so in a copy every attempt is refused.
+ *
+ * Whoever owns the block sets the password: in the in-game editor's Password page, or
+ * with /minecorruption secret <pos> <password>. Until one is set, nothing matches.
+ * On the command line, use --secret with ./mc run, or "secret" in a test script.
+ */
+
+/* Asks the module whether attempt (a string ending in 0) is the password.
+ * Returns 1 if it is exactly right, 0 otherwise. */
+int mc_check_password(const char *attempt) MC_LIB(mc_check_password);
+
+/* The same, but if the attempt is right the module itself sets that face's signal to 15.
+ * Your program never handles a "yes" it could be tricked about. face is one of the
+ * MC_ values above. Returns 1 if it opened, 0 otherwise. */
+int mc_open_with_password(const char *attempt, int face) MC_LIB(mc_open_with_password);
+
+
+/* ---- memory protection ---------------------------------------------------
+ *
+ * Off until you turn it on. Memory is divided into 256 pages of 256 bytes: page n covers
+ * addresses n*256 to n*256+255, so address 0x4400 is in page 0x44. Each page can be
+ * allowed to be written, to be run as code, both, or neither. Reading is always allowed.
+ *
+ * With protection on, writing to a page that does not allow it, or running an
+ * instruction from one that does not allow that, stops the machine with a fault.
+ * The device registers are never protected.
+ */
+#define MC_WRITE   1    /* the page may be written to */
+#define MC_EXECUTE 2    /* instructions in the page may be run */
+
+/* Sets what pages first to last (inclusive) allow: 0, MC_WRITE, MC_EXECUTE, or
+ * MC_WRITE | MC_EXECUTE. Every page starts out allowing both.
+ *
+ * A usual arrangement: data and stack writable but not runnable, code runnable but
+ * not writable:
+ *
+ *     mc_protect_pages(0x00, 0x43, MC_WRITE);
+ *     mc_protect_pages(0x44, 0xff, MC_EXECUTE);
+ *     mc_protect_on(1);
+ */
 void mc_protect_pages(unsigned char first, unsigned char last, unsigned char allow) MC_LIB(mc_protect_pages);
+
+/* Starts enforcing the page settings. If lock is non-zero, they (and this switch) can no
+ * longer be changed by anything until the computer is rebooted. */
 void mc_protect_on(int lock) MC_LIB(mc_protect_on);
+
 
 /* ---- the rest ------------------------------------------------------------ */
 
-void mc_halt(void) MC_LIB(mc_halt) __attribute__((noreturn));   /* stop the program; returning from main does the same */
+/* Stops the program for good. Signals stay as they are; the terminal shows that the
+ * program has finished and offers a reboot. Returning from main does the same. */
+void mc_halt(void) MC_LIB(mc_halt) __attribute__((noreturn));
 
-size_t strlen(const char *s) MC_LIB(strlen);
-int strcmp(const char *a, const char *b) MC_LIB(strcmp);
-void *memcpy(void *to, const void *from, size_t n) MC_LIB(memcpy);
-void *memset(void *to, int value, size_t n) MC_LIB(memset);
+/* The usual four, behaving as in standard C. */
+size_t strlen(const char *s) MC_LIB(strlen);                    /* characters before the 0 */
+int strcmp(const char *a, const char *b) MC_LIB(strcmp);        /* 0 if the strings are equal */
+void *memcpy(void *to, const void *from, size_t n) MC_LIB(memcpy);   /* copies n bytes; the two must not overlap */
+void *memset(void *to, int value, size_t n) MC_LIB(memset);     /* sets n bytes to value */
 
-/* ---- the registers themselves --------------------------------------------- */
 
+/* ---- the registers themselves ---------------------------------------------
+ *
+ * Each is an address in memory; reading or writing it talks to a device. 16-bit
+ * registers are stored low byte first, like everything else on this machine.
+ */
 #define MC_REG8(addr)  (*(volatile unsigned char *)(addr))
 #define MC_REG16(addr) (*(volatile unsigned int *)(addr))
 
-#define RS_IN(face)  MC_REG8(0x20 + (face))
+/* Redstone, one byte per face: 0x20-0x25 arriving, 0x28-0x2d emitted. */
+#define RS_IN(face)  MC_REG8(0x20 + (face))     /* read only */
 #define RS_OUT(face) MC_REG8(0x28 + (face))
 
+/* Terminal. To read a line: set CON_BUF and CON_LEN, write 1 to CON_CTL, and the
+ * machine waits; when it carries on, CON_CNT says how many characters were stored. */
 #define CON_TX  MC_REG8(0x30)       /* write a character to print it */
-#define CON_BUF MC_REG16(0x32)      /* where input should be stored */
+#define CON_BUF MC_REG16(0x32)      /* address to store input at */
 #define CON_LEN MC_REG16(0x34)      /* the most characters to accept */
 #define CON_CTL MC_REG8(0x36)       /* write 1 to ask for a line */
-#define CON_CNT MC_REG16(0x38)      /* how many characters arrived */
+#define CON_CNT MC_REG16(0x38)      /* how many characters arrived (read only) */
 
+/* Random numbers. Read it as one 16-bit value. */
 #define RNG MC_REG16(0x40)          /* a new value on every read */
 
-#define HSM_BUF    MC_REG16(0x50)
-#define HSM_CTL    MC_REG8(0x52)    /* 1: check; 2: check and open HSM_FACE */
-#define HSM_STATUS MC_REG8(0x53)
-#define HSM_FACE   MC_REG8(0x54)
+/* Security module. */
+#define HSM_BUF    MC_REG16(0x50)   /* address of the attempt, a string ending in 0 */
+#define HSM_CTL    MC_REG8(0x52)    /* write 1: check it; write 2: check it and, if right, set HSM_FACE to 15 */
+#define HSM_STATUS MC_REG8(0x53)    /* 1 if the last check matched (read only) */
+#define HSM_FACE   MC_REG8(0x54)    /* which face a write of 2 opens: an MC_ face value */
 
-#define MPU_PAGE MC_REG8(0x60)
-#define MPU_PERM MC_REG8(0x61)
-#define MPU_CTL  MC_REG8(0x62)      /* bit 0 enforce, bit 1 lock */
+/* Memory protection. */
+#define MPU_PAGE MC_REG8(0x60)      /* which page MPU_PERM refers to */
+#define MPU_PERM MC_REG8(0x61)      /* that page's permissions: MC_WRITE, MC_EXECUTE */
+#define MPU_CTL  MC_REG8(0x62)      /* bit 0: enforce; bit 1: lock until reboot */
 
 #endif
