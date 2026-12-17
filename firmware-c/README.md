@@ -52,6 +52,9 @@ To see exactly what a player will see, add `--no-source`.
 
 Both have line editing and history: arrow keys, Home, End, and Up for earlier lines.
 
+`--disk FILE` puts a file in the drive as the disk: its bytes are the disk's contents, and
+if the program writes to the disk the file is written back when the run ends.
+
 ## Test scripts
 
 One step per line. Before each check the program is run until it stops or settles.
@@ -67,6 +70,11 @@ One step per line. Before each check the program is run until it stops or settle
 | `secret TEXT`     | set the security module's password                                  |
 | `seed N`          | make its random numbers repeatable                                  |
 | `reboot`          | restart it                                                          |
+| `disk TEXT`       | put a disk holding TEXT in the drive (`\xNN` for a byte)            |
+| `diskfile FILE`   | put a disk holding that file's bytes in the drive (FILE is beside the script) |
+| `protect`         | write-protect the disk in the drive                                 |
+| `eject`           | take the disk out                                                   |
+| `ondisk TEXT`     | the disk in the drive has TEXT on it somewhere                      |
 | `# ...`           | a comment                                                           |
 
 Faces are `front back left right top bottom`. `./mc test` with no name runs every level's
@@ -84,6 +92,7 @@ scripts, and exits non-zero if any fail, so it can be used as a check before sha
 - **Random numbers**: `mc_random`, `mc_random_below`
 - **Security module**: `mc_check_password`, `mc_open_with_password`
 - **Memory protection**: `mc_protect_pages`, `mc_protect_on`
+- **Disk drive**: `mc_disk_present`, `mc_disk_protected`, `mc_disk_read`, `mc_disk_write`
 - **Strings and memory**: `strlen`, `strcmp`, `strncmp`, `strcpy`, `strncpy`, `strcat`, `strchr`,
   `memcpy`, `memmove`, `memset`, `memcmp`
 - **Stopping**: `mc_halt`, or return from `main`
@@ -132,3 +141,9 @@ Two ways:
   choose a different prefix.
 
 Either way, put it on a computer with `/minecorruption flash <pos> <name>`.
+
+A level can also travel on a disk instead of being installed. Once it is in the game by
+either route, `/minecorruption disk program <name>` hands you a disk with it on, and any
+computer running the loader (`/minecorruption flash <pos> minecorruption:boot`) runs it when
+the disk goes in. Outside the game, `./mc disk mylock` writes the same disk as a file and
+`./mc boot FILE` runs the loader with it, to check it fits (4088 bytes) and starts.

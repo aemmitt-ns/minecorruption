@@ -54,6 +54,17 @@ Type `help` at the prompt.
   `hint` command, and the security module's password. F5 (or the Install button) assembles and installs; a mistake
   is reported with its line, and the cursor goes there. A new computer opens on a small
   working starter program. The program is saved with the block.
+- **Disk**: every computer has a drive for one. Right-click a computer holding a disk to put
+  it in (one already there comes out into your hand); sneak and right-click empty-handed, or
+  press the terminal's Eject button, to take it out. A disk holds 4096 bytes: a program can
+  read and write it, so it carries data, or a whole program, from one computer to another.
+  Sneak and use a disk in the air to flick its write-protect tab; rename it in an anvil to
+  label it. Breaking a computer drops its disk. The debugger's copy of a computer gets a
+  copy of its disk, and `disk` in the debugger shows what is on it.
+- The editor's **To disk** button assembles the program and writes it onto the disk in the
+  drive instead of installing it. A computer running the `boot` firmware (the loader) runs
+  whatever program disk is put in it. **Lock drive** makes the disk in a computer yours
+  alone to change, so a level's disk cannot be walked off with.
 - Whoever places a computer owns it. Only the owner, or an operator, can open the editor on
   it (and so read its source). Anyone can use its terminal or debug it.
 - **Plot Stake**: plant one to claim the 24 by 24 blocks around it, bottom of the world to the
@@ -118,6 +129,8 @@ vanilla items underneath but carry their real name and model.
 | `dice`     | challenge and response with random numbers and hex                     |
 | `quiz`     | a times-table lock, written in C: what compiled code looks like          |
 | `gatehouse` | a ticket gate, written in C: work out how a code is made from a serial number |
+| `notes`    | a notepad that keeps its text on a disk: carry a note between computers |
+| `boot`     | the loader: not a lock, it runs whatever program disk is in its drive  |
 | `vault`    | a lock done properly: security module plus memory protection; the password is hidden in the world |
 
 ### The campaign: the vault wing
@@ -196,9 +209,26 @@ and `./mc run`, `./mc debug` and `./mc test` try it in the emulator from the com
 | `0x60`        | `MPU_PAGE` | which 256-byte page `MPU_PERM` refers to                 |
 | `0x61`        | `MPU_PERM` | that page's permissions: bit 0 writable, bit 1 executable |
 | `0x62`        | `MPU_CTL`  | bit 0 enforce permissions, bit 1 lock them until reset   |
+| `0x70`        | `DISK_STATUS` | bit 0 a disk is in the drive, bit 1 it is write-protected |
+| `0x72`-`0x73` | `DISK_POS` | position on the disk; moves on by the bytes transferred  |
+| `0x74`-`0x75` | `DISK_BUF` | address in memory                                        |
+| `0x76`-`0x77` | `DISK_LEN` | how many bytes are wanted                                |
+| `0x78`        | `DISK_CTL` | write 1 to read from the disk, 2 to write to it          |
+| `0x7a`-`0x7b` | `DISK_CNT` | how many bytes the last order moved                      |
+| `0x7c`-`0x7d` | `DISK_SIZE` | size of the disk in bytes (4096), 0 with no disk        |
 
 Input stores exactly the bytes the player typed, at most `CON_LEN` of them, and touches
 nothing else: marking the end with a 0 is the program's own business, at `CON_BUF + CON_CNT`.
+
+The disk drive works the same way, in both directions: an order moves exactly the bytes
+asked for (fewer at the end of the disk; none with no disk, or when writing to a
+write-protected one) and finishes at once. The disk is not part of the machine, so a reboot
+leaves it alone. A program disk, as the loader understands it, starts with `MC`, then three
+16-bit numbers (where the program goes in memory, how long it is, where to start), then the
+program's bytes; anything that fits in the 4088 bytes left can go on one.
+`/minecorruption disk blank|program <firmware>` gives an operator a disk, and
+`/minecorruption drive <pos> lock|unlock|empty|blank|program <firmware>` sets up a drive
+from a command or a function.
 
 The security module's password is set per block with `/minecorruption secret` and is never in
 the machine's memory. A debugger mirror gets neither the password nor the random generator's

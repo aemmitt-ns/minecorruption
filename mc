@@ -9,8 +9,11 @@
 #   ./mc list              list the levels
 #   ./mc ship NAME...      copy built levels into the mod, so the next mod build includes them
 #   ./mc pack [NAME...]    make a datapack of levels, to drop into a world without rebuilding the mod
+#   ./mc disk NAME         write the level out as a program disk, for the loader to run
+#   ./mc boot DISKFILE     run the loader with that disk in its drive
 #
 # run and debug accept:  --secret TEXT  (the security module's password)   --seed N  (repeatable random numbers)
+#                        --disk FILE    (a file to use as the disk in the drive; written back if changed)
 # debug also accepts:    --no-source    (hide the C source lines: exactly what a player sees)
 #
 # Needs TI's msp430-gcc in msp430-gcc/ (or set MSP430_GCC) and a JDK (or set JAVA_HOME).
@@ -117,10 +120,24 @@ build)
     for n in $(names "$@"); do build_one "$n"; done
     ;;
 run|debug)
-    [ $# -ge 1 ] || die "usage: ./mc $command NAME [--secret TEXT] [--seed N]"
+    [ $# -ge 1 ] || die "usage: ./mc $command NAME [--secret TEXT] [--seed N] [--disk FILE]"
     n=$1; shift
     build_one "$n" > /dev/null
     emulator "$command" "$OUT/$n/$n.hex" "$@"
+    ;;
+disk)
+    # the level as a program disk: a file the loader firmware can run
+    [ $# -eq 1 ] || die "usage: ./mc disk NAME"
+    build_one "$1" > /dev/null
+    emulator mkdisk "$OUT/$1/$1.hex" "$OUT/$1/$1.disk"
+    echo "try it under the loader:  ./mc boot $OUT/$1/$1.disk"
+    ;;
+boot)
+    # the built-in loader, with a disk file in its drive
+    [ $# -ge 1 ] || die "usage: ./mc boot DISKFILE [--secret TEXT] [--seed N]"
+    f=$1; shift
+    [ -f "$f" ] || die "no disk file at $f"
+    emulator run core/src/main/resources/minecorruption/firmware/boot.s --disk "$f" "$@"
     ;;
 test)
     failed=0

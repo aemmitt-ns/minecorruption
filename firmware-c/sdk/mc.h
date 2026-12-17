@@ -191,6 +191,30 @@ void mc_protect_pages(unsigned char first, unsigned char last, unsigned char all
 void mc_protect_on(int lock) MC_LIB(mc_protect_on);
 
 
+/* ---- the disk drive --------------------------------------------------------
+ *
+ * Every computer has a drive that takes one disk: 4096 bytes that players can carry
+ * from one computer to another. Reading and writing work like read and write in C:
+ * a position on the disk, a place in memory, and how many bytes. Both return how many
+ * bytes were actually moved, which is fewer than asked at the end of the disk and 0
+ * when there is no disk (or, writing, when the disk is write-protected).
+ * Nothing is added to what is read: no 0 to end it.
+ */
+#define MC_DISK_SIZE 4096
+
+/* 1 if there is a disk in the drive. */
+int mc_disk_present(void) MC_LIB(mc_disk_present);
+
+/* 1 if the disk in the drive is write-protected. */
+int mc_disk_protected(void) MC_LIB(mc_disk_protected);
+
+/* Copies up to len bytes from the disk, starting at byte pos, into buf. */
+unsigned mc_disk_read(unsigned pos, void *buf, unsigned len) MC_LIB(mc_disk_read);
+
+/* Copies up to len bytes from buf onto the disk, starting at byte pos. */
+unsigned mc_disk_write(unsigned pos, const void *buf, unsigned len) MC_LIB(mc_disk_write);
+
+
 /* ---- the rest ------------------------------------------------------------ */
 
 /* Stops the program for good. Signals stay as they are; the terminal shows that the
@@ -250,5 +274,14 @@ int memcmp(const void *a, const void *b, size_t n) MC_LIB(memcmp);      /* 0 if 
 #define MPU_PAGE MC_REG8(0x60)      /* which page MPU_PERM refers to */
 #define MPU_PERM MC_REG8(0x61)      /* that page's permissions: MC_WRITE, MC_EXECUTE */
 #define MPU_CTL  MC_REG8(0x62)      /* bit 0: enforce; bit 1: lock until reboot */
+
+/* Disk drive. */
+#define DISK_STATUS MC_REG8(0x70)   /* bit 0: a disk is in the drive; bit 1: it is write-protected (read only) */
+#define DISK_POS    MC_REG16(0x72)  /* position on the disk; moves on by the bytes transferred */
+#define DISK_BUF    MC_REG16(0x74)  /* address in memory */
+#define DISK_LEN    MC_REG16(0x76)  /* how many bytes are wanted */
+#define DISK_CTL    MC_REG8(0x78)   /* write 1: read from the disk; write 2: write to it */
+#define DISK_CNT    MC_REG16(0x7a)  /* how many bytes the last order moved (read only) */
+#define DISK_SIZE   MC_REG16(0x7c)  /* size of the disk in bytes, 0 with no disk (read only) */
 
 #endif

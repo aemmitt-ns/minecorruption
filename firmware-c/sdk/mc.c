@@ -38,6 +38,30 @@ unsigned mc_gets(char *buf, unsigned max) {
     return count;
 }
 
+int mc_disk_present(void) {
+    return DISK_STATUS & 1;
+}
+
+int mc_disk_protected(void) {
+    return (DISK_STATUS >> 1) & 1;
+}
+
+unsigned mc_disk_read(unsigned pos, void *buf, unsigned len) {
+    DISK_POS = pos;
+    DISK_BUF = (unsigned)buf;
+    DISK_LEN = len;
+    DISK_CTL = 1;
+    return DISK_CNT;
+}
+
+unsigned mc_disk_write(unsigned pos, const void *buf, unsigned len) {
+    DISK_POS = pos;
+    DISK_BUF = (unsigned)buf;
+    DISK_LEN = len;
+    DISK_CTL = 2;
+    return DISK_CNT;
+}
+
 unsigned mc_parse_dec(const char *s) {
     unsigned value = 0;
     while (*s >= '0' && *s <= '9') value = value * 10 + (*s++ - '0');
