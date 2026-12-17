@@ -54,7 +54,7 @@ public class EditorTest implements FabricClientGameTest {
         input.pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
         ctx.waitForScreen(EditorScreen.class);
         ctx.waitTicks(5);
-        check(text(ctx, 0).contains("checkpw:") && text(ctx, 0).contains("gets:"), "a new computer's editor should open on the starter program, helpers included");
+        check(text(ctx, 0).contains("checkpw:") && text(ctx, 0).contains("read:"), "a new computer's editor should open on the starter program, helpers included");
         ctx.takeScreenshot("e1-editor-template");
 
         // typing goes in at the cursor

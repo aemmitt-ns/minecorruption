@@ -2,7 +2,7 @@
 ; In the debugger, "help asm" explains the instructions.
 ;
 ; It asks for a word. The right one puts a signal on the back of the computer.
-; The helpers further down are yours to use: puts, gets, streq and checkpw.
+; The helpers further down are yours to use: puts, read, streq and checkpw.
 
         .equ  BUF, 0x2000           ; typed text is kept here
         .equ  MAX, 0x20             ; the most characters to accept
@@ -13,7 +13,8 @@ again:  mov   #ask, r15
         call  #puts
         mov   #BUF, r15
         mov   #MAX, r14
-        call  #gets
+        call  #read
+        mov.b #0, BUF(r15)          ; read stores only what was typed: mark the end
 
         mov   #BUF, r15             ; is it the word stored below?
         mov   #word, r14
@@ -50,17 +51,14 @@ puts:   mov.b @r15+, r14
         jmp   puts
 pdone:  ret
 
-; gets: wait for a line to be typed.
+; read: wait for a line to be typed.
 ;   r15 = where to put it, r14 = the most characters to accept
-; Afterwards r15 = how many characters arrived. A 0 is written after them to
-; mark the end, so the space at r15 must hold one more byte than r14.
-gets:   mov   r15, &CON_BUF
+; Afterwards r15 = how many characters arrived. Only those are stored: nothing
+; is added to mark the end, so do that yourself if you need it.
+read:   mov   r15, &CON_BUF
         mov   r14, &CON_LEN
         mov.b #1, &CON_CTL
-        mov   &CON_CNT, r14
-        add   r14, r15
-        mov.b #0, 0(r15)
-        mov   r14, r15
+        mov   &CON_CNT, r15
         ret
 
 ; streq: compare two texts, r15 and r14. Afterwards r15 = 1 if they are the same, else 0.

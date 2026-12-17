@@ -264,6 +264,16 @@ class DeviceAndLevelTest {
         assertEquals(Machine.State.HALTED, m.state());
     }
 
+    @Test void theStarterProgramMarksTheEndItselfAndReadAddsNothing() {
+        Machine m = new Machine(ARCH, ARCH.assemble(starter()));
+        m.run(BIG);
+        for (int i = 0; i < 8; i++) m.bus().write8(0x2000 + i, 0x55);
+        type(m, "abc");
+        assertEquals('c', m.bus().read8(0x2002));
+        assertEquals(0, m.bus().read8(0x2003), "the program's own line marks the end");
+        assertEquals(0x55, m.bus().read8(0x2004), "and nothing else is written after the typed bytes");
+    }
+
     /** The change the starter's own comment describes: check against the Password page instead. */
     @Test void theStarterProgramsPasswordHelperAsksTheSecurityModule() {
         String swapped = starter().replace("        mov   #word, r14\n        call  #streq\n", "        call  #checkpw\n");
