@@ -85,8 +85,9 @@ terminal and the debugger:
   text, a command box, and buttons for step, step over, step out, step back and run.
 - Writing programs needs the mod: the programmer tells them so.
 
-It is plainer and slower than the mod's own screens: every button press redraws the window,
-and the text is not perfectly monospaced. [Polymer](https://polymer.pb4.eu) (LGPL-3.0, bundled
+It is plainer and slower than the mod's own screens: every button press redraws the window.
+The text is in the game's normal font, padded by the server to exact pixel widths so that
+columns line up; a resource pack that changes the font's character widths would upset that. [Polymer](https://polymer.pb4.eu) (LGPL-3.0, bundled
 in the mod jar) does the disguising.
 
 `./gradlew :mod:runClientGameTest -PnoMod` runs a play-through with a client that tells the

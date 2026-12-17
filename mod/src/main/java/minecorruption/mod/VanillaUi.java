@@ -13,11 +13,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.protocol.common.ClientboundClearDialogPacket;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.dialog.ActionButton;
 import net.minecraft.server.dialog.CommonButtonData;
 import net.minecraft.server.dialog.CommonDialogData;
@@ -42,10 +40,8 @@ import net.minecraft.server.level.ServerPlayer;
  * a lock and take it apart.
  */
 public final class VanillaUi {
-    /** Unifont, which every client has built in and in which all plain characters are the same width. */
-    private static final Style MONO = Style.EMPTY.withFont(new FontDescription.Resource(Identifier.withDefaultNamespace("uniform")));
-    private static final int COLS = 74, BODY_WIDTH = 460, TERMINAL_LINES = 12, OUTPUT_LINES = 3, CODE_LINES = 5, STACK_WORDS = 3;
-    private static final int TEXT = 0x9EF7A6, DIM = 0x5FB36A, BRIGHT = 0xFFFFFF, CHANGED = 0xFFE066, NAME = 0x7FD6FF, EDGE = 0x2E5A36;
+    private static final int LINE_PX = 330, BODY_WIDTH = 350, TERMINAL_LINES = 12, OUTPUT_LINES = 3, CODE_LINES = 5, STACK_WORDS = 3;
+    private static final int TEXT = 0xD6FFD9, DIM = 0xA6CFAA, BRIGHT = 0xFFFFFF, CHANGED = 0xFFE066, NAME = 0x8FE3FF, EDGE = 0x3A4A3C;
 
     private static final class Session {
         final boolean debugger;
@@ -143,7 +139,7 @@ public final class VanillaUi {
             DebugView view = s.target.view(CODE_LINES, 1);
             debuggerBody(body, view, s.previous);
             s.previous = view;
-            line(body, "-".repeat(COLS), DIM);
+            line(body, "-".repeat(LINE_PX / 6), DIM);
             for (String l : tail(s.text.toString(), OUTPUT_LINES)) line(body, l, TEXT);
             buttons.add(button("Step", "mcdbg s"));
             buttons.add(button("Over", "mcdbg n"));
@@ -175,34 +171,100 @@ public final class VanillaUi {
         return new ActionButton(new CommonButtonData(Component.literal(label), label.length() > 6 ? 110 : 60), Optional.of(action));
     }
 
-    /**
-     * Adds one line. Dialogs centre every line of a message, which would wreck columns, so each
-     * line is padded to the same width and closed with a faint edge that keeps the padding in place.
-     */
+    // ---- text layout ------------------------------------------------------------------
+    //
+    // Dialogs draw text in the game's ordinary font, where characters differ in width, and
+    // centre every line. To get a left edge and columns anyway, each line is padded to exactly
+    // the same width in pixels, using ordinary spaces (4 pixels) and bold ones (5).
+
+    /** Width in pixels of each printable character in the default font, measured from the game (see NoModTest). */
+    private static int width(char c) {
+        if ("!',.:;i|".indexOf(c) >= 0) return 2;
+        if ("`l".indexOf(c) >= 0) return 3;
+        if (" \"()*I[]t{}".indexOf(c) >= 0) return 4;
+        if ("<>fk".indexOf(c) >= 0) return 5;
+        if (c == '@' || c == '~') return 7;
+        return 6;
+    }
+
+    private static int width(String s) {
+        int px = 0;
+        for (int i = 0; i < s.length(); i++) px += width(s.charAt(i));
+        return px;
+    }
+
+    /** One line being laid out: text placed at pixel positions. */
+    private static final class Row {
+        private final MutableComponent out = Component.empty();
+        private int px;
+
+        /** Moves to a pixel position, if it can be reached: gaps of 1, 2, 3, 6, 7 and 11 cannot be made from 4s and 5s. */
+        Row to(int target) {
+            int gap = target - px;
+            while (gap > 0 && !reachable(gap)) gap--;        // fall a pixel or two short; a later gap makes it up
+            if (gap <= 0) return this;
+            int bold = 0;
+            while ((gap - 5 * bold) % 4 != 0) bold++;
+            int plain = (gap - 5 * bold) / 4;
+            if (plain > 0) out.append(Component.literal(" ".repeat(plain)));
+            if (bold > 0) out.append(Component.literal(" ".repeat(bold)).withStyle(Style.EMPTY.withBold(true)));
+            px += gap;
+            return this;
+        }
+
+        private static boolean reachable(int gap) {
+            for (int bold = 0; bold < 4 && 5 * bold <= gap; bold++) if ((gap - 5 * bold) % 4 == 0) return true;
+            return false;
+        }
+
+        /** Adds text, cut short if it would leave no room to pad the line out. */
+        Row text(String s, int color) {
+            StringBuilder fits = new StringBuilder();
+            for (int i = 0; i < s.length() && px + width(s.charAt(i)) <= LINE_PX - 12; i++) {
+                fits.append(s.charAt(i));
+                px += width(s.charAt(i));
+            }
+            out.append(Component.literal(fits.toString()).withColor(color));
+            return this;
+        }
+
+        /** Finishes the line: padded to full width, with a faint mark so the padding is not trimmed away. */
+        void end(MutableComponent body) {
+            to(LINE_PX);
+            body.append(out).append(Component.literal(".\n").withColor(EDGE));
+        }
+    }
+
     private static void line(MutableComponent body, String text, int color) {
-        String shown = clip(text);
-        body.append(Component.literal(shown + " ".repeat(COLS - shown.length())).withStyle(MONO.withColor(color)));
-        body.append(Component.literal(" |\n").withStyle(MONO.withColor(EDGE)));
+        new Row().text(text, color).end(body);
     }
 
-    private static String clip(String s) {
-        return s.length() > COLS ? s.substring(0, COLS) : s;
-    }
-
-    /** The last {@code count} lines of some text, long lines wrapped. */
+    /** The last {@code count} lines of some text, long lines wrapped to the line width. */
     private static List<String> tail(String text, int count) {
         List<String> lines = new ArrayList<>();
         for (String line : text.split("\n", -1)) {
-            do {
-                lines.add(line.length() > COLS ? line.substring(0, COLS) : line);
-                line = line.length() > COLS ? line.substring(COLS) : "";
-            } while (!line.isEmpty());
+            StringBuilder current = new StringBuilder();
+            int px = 0;
+            for (int i = 0; i < line.length(); i++) {
+                char c = line.charAt(i);
+                if (px + width(c) > LINE_PX - 12) {
+                    lines.add(current.toString());
+                    current.setLength(0);
+                    px = 0;
+                }
+                current.append(c);
+                px += width(c);
+            }
+            lines.add(current.toString());
         }
-        while (!lines.isEmpty() && lines.get(lines.size() - 1).isEmpty()) lines.remove(lines.size() - 1);
+        while (!lines.isEmpty() && lines.get(lines.size() - 1).isBlank()) lines.remove(lines.size() - 1);
         return lines.subList(Math.max(0, lines.size() - count), lines.size());
     }
 
-    /** The debugger's panes as lines of text: code, registers, stack and memory. */
+    /**
+     * The debugger's panes as a few lines of text: code, registers, signals and the top of the stack.
+     * Memory is left to the read command: a dialog has to fit its text box and buttons on screen too.
+     */
     private static void debuggerBody(MutableComponent body, DebugView view, DebugView previous) {
         int shown = 0;
         for (DebugView.Line code : view.code()) {
@@ -212,45 +274,41 @@ public final class VanillaUi {
                 if (++shown >= CODE_LINES) break;
             }
             boolean here = code.address() == view.pc();
-            String marker = (code.breakpoint() ? "o" : " ") + (here ? ">" : " ");
-            line(body, String.format("%s %04x: %-14s %s", marker, code.address(), code.bytes(), code.text()), here ? BRIGHT : TEXT);
+            Row row = new Row();
+            if (code.breakpoint()) row.text("o", CHANGED);
+            if (here) row.to(8).text(">", BRIGHT);
+            row.to(20).text(String.format("%04x:", code.address()), here ? BRIGHT : DIM).to(60).text(code.text(), here ? BRIGHT : TEXT).end(body);
             shown++;
         }
 
-        // registers, eight to a row; ones that changed since the last look are picked out
+        // registers, four to a row; ones that changed since the last look are picked out
         int n = view.registers().length;
-        for (int row = 0; row * 8 < n; row++) {
-            MutableComponent out = Component.empty();
-            int used = 0;
-            for (int i = row * 8; i < Math.min(n, row * 8 + 8); i++) {
+        for (int first = 0; first < n; first += 4) {
+            Row row = new Row();
+            for (int i = first; i < Math.min(n, first + 4); i++) {
                 boolean changed = previous != null && previous.registers().length == n && previous.registers()[i] != view.registers()[i];
-                String cell = String.format("%-3s %0" + view.registerDigits() + "x ", view.registerNames().get(i), view.registers()[i]);
-                used += cell.length();
-                out.append(Component.literal(cell).withStyle(MONO.withColor(changed ? CHANGED : TEXT)));
+                int column = (i - first) * 80;
+                row.to(column).text(view.registerNames().get(i), DIM).to(column + 30)
+                        .text(String.format("%0" + view.registerDigits() + "x", view.registers()[i]), changed ? CHANGED : TEXT);
             }
-            out.append(Component.literal(" ".repeat(Math.max(0, COLS - used))).withStyle(MONO.withColor(DIM)));
-            out.append(Component.literal(" |\n").withStyle(MONO.withColor(EDGE)));
-            body.append(out);
+            row.end(body);
         }
 
-        StringBuilder signals = new StringBuilder("flags " + view.flags() + "   redstone out:");
-        boolean any = false;
+        StringBuilder signals = new StringBuilder();
         for (int f = 0; f < 6; f++) {
-            if (view.redstoneOut()[f] > 0) {
-                signals.append(' ').append(minecorruption.core.RedstonePort.FACES.get(f)).append(' ').append(view.redstoneOut()[f]);
-                any = true;
-            }
+            if (view.redstoneOut()[f] > 0) signals.append(' ').append(minecorruption.core.RedstonePort.FACES.get(f)).append(' ').append(view.redstoneOut()[f]);
         }
-        line(body, any ? signals.toString() : signals + " -", any ? BRIGHT : DIM);
+        new Row().text("flags " + view.flags(), DIM).to(80).text("redstone out:" + (signals.isEmpty() ? " none" : signals), signals.isEmpty() ? DIM : BRIGHT).end(body);
 
         // the top of the stack on one line: there is not the height for a list
-        StringBuilder stack = new StringBuilder("stack >");
+        Row stack = new Row().text("stack", DIM).to(36);
         for (int i = 0; i < STACK_WORDS && i < view.stack().size(); i++) {
             DebugView.StackEntry e = view.stack().get(i);
-            stack.append(i == 0 ? String.format("%04x: ", e.address()) : "  ").append(String.format("%04x", e.value()));
-            if (!e.name().isEmpty()) stack.append(" (").append(e.name()).append(')');
+            if (i == 0) stack.text(String.format("%04x:", e.address()), DIM).to(72);
+            stack.text(String.format("%04x", e.value()), TEXT);
+            if (!e.name().isEmpty()) stack.text(" " + e.name(), NAME);
+            stack.text("   ", TEXT);
         }
-        line(body, stack.toString(), NAME);
-        // memory is left to the read command: the text box and buttons have to fit on screen too
+        stack.end(body);
     }
 }

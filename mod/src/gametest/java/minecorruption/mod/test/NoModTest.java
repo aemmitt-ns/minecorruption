@@ -32,6 +32,18 @@ public class NoModTest implements FabricClientGameTest {
         if (!Boolean.getBoolean("minecorruption.noClient")) return;
         TestInput input = ctx.getInput();
         input.resizeWindow(1600, 900);
+        // The dialogs line text up by padding to exact pixel widths, which needs the default font's
+        // character widths. This writes them out so the table in the mod can be checked against the game.
+        String widths = ctx.computeOnClient(c -> {
+            StringBuilder out = new StringBuilder();
+            for (char ch = 0x20; ch < 0x7F; ch++) out.append((int) ch).append(' ').append(c.font.width(String.valueOf(ch))).append('\n');
+            return out.toString();
+        });
+        try {
+            java.nio.file.Files.writeString(java.nio.file.Path.of("font-widths.txt"), widths);
+        } catch (java.io.IOException e) {
+            throw new AssertionError(e);
+        }
         try (TestDedicatedServerContext server = ctx.worldBuilder().createServer();
                 TestDedicatedServerConnection connection = server.connect()) {
             server.runCommand("forceload add 992 -16 1015 15");
