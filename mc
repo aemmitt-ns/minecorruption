@@ -11,6 +11,7 @@
 #   ./mc pack [NAME...]    make a datapack of levels, to drop into a world without rebuilding the mod
 #
 # run and debug accept:  --secret TEXT  (the security module's password)   --seed N  (repeatable random numbers)
+# debug also accepts:    --no-source    (hide the C source lines: exactly what a player sees)
 #
 # Needs TI's msp430-gcc in msp430-gcc/ (or set MSP430_GCC) and a JDK (or set JAVA_HOME).
 set -e

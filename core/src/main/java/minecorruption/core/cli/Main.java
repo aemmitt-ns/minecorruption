@@ -27,18 +27,21 @@ import minecorruption.core.RedstonePort;
  *   test  FIRMWARE SCRIPT...  check it against test scripts (see ScriptTest)
  * </pre>
  * FIRMWARE is a .s or .hex file. Options: --secret TEXT (the security module's password),
- * --seed N (make random numbers repeatable), --arch NAME. With no arguments: debug the demo lock.
+ * --seed N (make random numbers repeatable), --no-source (in debug, hide the C source lines,
+ * to see exactly what a player sees), --arch NAME. With no arguments: debug the demo lock.
  */
 public final class Main {
     public static void main(String[] args) throws IOException {
         String mode = "debug", archId = "msp430", secret = null;
         Long seed = null;
+        boolean showSource = true;
         List<String> files = new ArrayList<>();
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
                 case "--arch" -> archId = args[++i];
                 case "--secret" -> secret = args[++i];
                 case "--seed" -> seed = Long.parseLong(args[++i]);
+                case "--no-source" -> showSource = false;
                 case "run", "debug", "test" -> {
                     if (files.isEmpty()) mode = args[i];
                     else files.add(args[i]);
@@ -64,7 +67,7 @@ public final class Main {
         if (seed != null) machine.rng().setSeed(seed);
         try (LineReader in = new LineReader()) {
             if (mode.equals("run")) terminal(machine, in);
-            else debugger(machine, in, files.isEmpty() ? Map.of() : sourceLines(Path.of(files.get(0))));
+            else debugger(machine, in, files.isEmpty() || !showSource ? Map.of() : sourceLines(Path.of(files.get(0))));
         }
     }
 

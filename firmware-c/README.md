@@ -48,6 +48,7 @@ line of C above the instructions it became:
       441a:  b012 5a45       call #0x455a <new_serial>
 
 That is for you only: the source lines stay in the build folder and are never shipped.
+To see exactly what a player will see, add `--no-source`.
 
 Both have line editing and history: arrow keys, Home, End, and Up for earlier lines.
 
