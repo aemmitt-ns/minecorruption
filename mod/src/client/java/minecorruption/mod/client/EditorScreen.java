@@ -58,7 +58,7 @@ public final class EditorScreen extends GridScreen {
     private final BlockPos pos;
     private final Doc[] docs;
     private int page;
-    private boolean modified, closeArmed;
+    private boolean modified, closeArmed, installing;
     private String status = "Install (F5) assembles the program and puts it on the computer.";
     private boolean statusIsError;
 
@@ -77,13 +77,14 @@ public final class EditorScreen extends GridScreen {
         status = message;
         statusIsError = !ok;
         if (ok) {
-            modified = false;
+            if (installing) modified = false;       // "To disk" and "Lock drive" also answer here, and install nothing
         } else if (line > 0) {
             page = 0;
             docs[0].row = line - 1;
             docs[0].col = 0;
             docs[0].clamp();
         }
+        installing = false;
     }
 
     // for tests
@@ -148,19 +149,32 @@ public final class EditorScreen extends GridScreen {
 
     // ---- the row of buttons under the window ---------------------------------
 
-    private static final String[] BUTTONS = {"Install", "Source", "Hints", "Password", "Close"};
+    private static final String[] BUTTONS = {"Install", "To disk", "Source", "Hints", "Password", "Lock drive", "Close"};
+    private static final int FIRST_PAGE_BUTTON = 2, LOCK_BUTTON = 5;
     @Override protected String[] buttonLabels() { return BUTTONS; }
 
     /** The page being shown stays lit. */
-    @Override protected boolean buttonLit(int index) { return index - 1 == page; }
+    @Override protected boolean buttonLit(int index) { return index - FIRST_PAGE_BUTTON == page; }
 
     @Override protected void pressButton(int index) {
-        if (index == 0) install();
-        else if (index == BUTTONS.length - 1) close();
-        else page = index - 1;
+        if (index == 0) {
+            install();
+        } else if (index == 1) {                     // the program, as a disk for a loader to run
+            closeArmed = false;
+            status = "Assembling...";
+            statusIsError = false;
+            ClientPlayNetworking.send(new Net.WriteDisk(pos, docs[0].text()));
+        } else if (index == LOCK_BUTTON) {
+            ClientPlayNetworking.send(new Net.DriveLock(pos));
+        } else if (index == BUTTONS.length - 1) {
+            close();
+        } else {
+            page = index - FIRST_PAGE_BUTTON;
+        }
     }
 
     private void install() {
+        installing = true;
         closeArmed = false;
         status = "Assembling...";
         statusIsError = false;

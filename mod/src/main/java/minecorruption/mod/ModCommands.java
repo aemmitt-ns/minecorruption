@@ -19,11 +19,17 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * /minecorruption list | flash &lt;pos&gt; &lt;firmware&gt; | secret &lt;pos&gt; &lt;password&gt; | reboot &lt;pos&gt;
- * | open &lt;pos&gt; &lt;players&gt; | plots ...
+ * | open &lt;pos&gt; &lt;players&gt; | disk blank|program &lt;firmware&gt; | drive &lt;pos&gt; lock|unlock|empty|blank|program &lt;firmware&gt; | plots ...
  * For whoever builds the map: needs the same permission level as /setblock.
  */
 final class ModCommands {
     private ModCommands() {}
+
+    private static final com.mojang.brigadier.suggestion.SuggestionProvider<CommandSourceStack> FIRMWARE =
+            SuggestionProviders.serverOnly((server, context, builder) -> {
+                FirmwareRegistry.ids().forEach(id -> builder.suggest(id.toString()));
+                return builder.buildFuture();
+            });
 
     /**
      * The commands behind the buttons of the dialogs shown to players without the mod. Anyone
@@ -85,10 +91,7 @@ final class ModCommands {
                 .then(Commands.literal("flash")
                         .then(Commands.argument("pos", BlockPosArgument.blockPos())
                                 .then(Commands.argument("firmware", IdentifierArgument.id())
-                                        .suggests(SuggestionProviders.serverOnly((server, context, builder) -> {
-                                            FirmwareRegistry.ids().forEach(id -> builder.suggest(id.toString()));
-                                            return builder.buildFuture();
-                                        }))
+                                        .suggests(FIRMWARE)
                                         .executes(ModCommands::flash))))
                 .then(Commands.literal("secret")
                         .then(Commands.argument("pos", BlockPosArgument.blockPos())
@@ -99,6 +102,40 @@ final class ModCommands {
                                     context.getSource().sendSuccess(() -> Component.literal("Security module password set."), false);
                                     return 1;
                                 }))))
+                .then(Commands.literal("disk")
+                        .then(Commands.literal("blank").executes(context -> giveDisk(context, new minecorruption.core.Disk())))
+                        .then(Commands.literal("program")
+                                .then(Commands.argument("firmware", IdentifierArgument.id()).suggests(FIRMWARE).executes(context -> {
+                                    minecorruption.core.Disk disk = programDisk(context);
+                                    return disk == null ? 0 : giveDisk(context, disk);
+                                }))))
+                .then(Commands.literal("drive")
+                        .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                .then(Commands.literal("lock").executes(context -> driveLock(context, true)))
+                                .then(Commands.literal("unlock").executes(context -> driveLock(context, false)))
+                                .then(Commands.literal("empty").executes(context -> {
+                                    ComputerBlockEntity computer = computerAt(context);
+                                    if (computer == null) return 0;
+                                    computer.setDisk(null);
+                                    context.getSource().sendSuccess(() -> Component.literal("Drive emptied."), true);
+                                    return 1;
+                                }))
+                                .then(Commands.literal("blank").executes(context -> {
+                                    ComputerBlockEntity computer = computerAt(context);
+                                    if (computer == null) return 0;
+                                    computer.setDisk(new minecorruption.core.Disk());
+                                    context.getSource().sendSuccess(() -> Component.literal("Blank disk put in the drive."), true);
+                                    return 1;
+                                }))
+                                .then(Commands.literal("program")
+                                        .then(Commands.argument("firmware", IdentifierArgument.id()).suggests(FIRMWARE).executes(context -> {
+                                            ComputerBlockEntity computer = computerAt(context);
+                                            minecorruption.core.Disk disk = computer == null ? null : programDisk(context);
+                                            if (disk == null) return 0;
+                                            computer.setDisk(disk);
+                                            context.getSource().sendSuccess(() -> Component.literal("Program disk put in the drive."), true);
+                                            return 1;
+                                        })))))
                 .then(Commands.literal("plots")
                         .then(Commands.literal("list").executes(context -> {
                             StringBuilder out = new StringBuilder("Plots here (limit " + Plots.limit(context.getSource().getServer()) + " each):");
@@ -145,6 +182,37 @@ final class ModCommands {
                             context.getSource().sendSuccess(() -> Component.literal("Rebooted."), true);
                             return 1;
                         }))));
+    }
+
+    /** A program disk made from firmware named in the command, labelled with its name. */
+    private static minecorruption.core.Disk programDisk(CommandContext<CommandSourceStack> context) {
+        Identifier id = IdentifierArgument.getId(context, "firmware");
+        FirmwareRegistry.Entry entry = FirmwareRegistry.get(id);
+        if (entry == null) {
+            context.getSource().sendFailure(Component.literal("No firmware named " + id + ". Try /minecorruption list."));
+            return null;
+        }
+        try {
+            return minecorruption.core.Disk.program(entry.firmware(), entry.arch().addressBits()).label(id.getPath());
+        } catch (IllegalArgumentException e) {
+            context.getSource().sendFailure(Component.literal(id + " cannot go on a disk: " + e.getMessage()));
+            return null;
+        }
+    }
+
+    private static int giveDisk(CommandContext<CommandSourceStack> context, minecorruption.core.Disk disk) throws CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        net.minecraft.world.item.ItemStack stack = DiskItem.stack(disk);
+        if (!player.addItem(stack)) net.minecraft.world.Containers.dropItemStack(player.level(), player.getX(), player.getY(), player.getZ(), stack);
+        return 1;
+    }
+
+    private static int driveLock(CommandContext<CommandSourceStack> context, boolean locked) throws CommandSyntaxException {
+        ComputerBlockEntity computer = computerAt(context);
+        if (computer == null) return 0;
+        computer.setDriveLocked(locked);
+        context.getSource().sendSuccess(() -> Component.literal(locked ? "Drive locked." : "Drive unlocked."), true);
+        return 1;
     }
 
     private static int flash(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {

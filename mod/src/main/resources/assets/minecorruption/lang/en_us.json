@@ -2,5 +2,6 @@
   "block.minecorruption.computer": "Lock Computer",
   "block.minecorruption.plot_stake": "Plot Stake",
   "item.minecorruption.debugger": "Debugger",
+  "item.minecorruption.disk": "Disk",
   "item.minecorruption.programmer": "Programmer"
 }

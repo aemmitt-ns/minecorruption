@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.UUID;
 import minecorruption.core.Architecture;
 import minecorruption.core.Architectures;
+import minecorruption.core.Disk;
 import minecorruption.core.Firmware;
 import minecorruption.core.Host;
 import minecorruption.core.InputText;
@@ -50,6 +51,8 @@ public final class ComputerBlockEntity extends BlockEntity {
     private final Set<UUID> viewers = new HashSet<>();
     private boolean outputsChanged;
     private boolean stopAnnounced;
+    private Disk disk;                    // in the drive, or null
+    private boolean driveLocked;          // only whoever may program this computer can change its disk
 
     private final Host world = new Host() {
         @Override public void consoleOutput(int ch) {
@@ -58,6 +61,10 @@ public final class ComputerBlockEntity extends BlockEntity {
 
         @Override public void redstoneChanged(int face, int level) {
             outputsChanged = true;      // applied after the CPU's time slice, not in the middle of it
+        }
+
+        @Override public void diskWritten() {
+            setChanged();
         }
     };
 
@@ -94,6 +101,7 @@ public final class ComputerBlockEntity extends BlockEntity {
             savedState = null;
             machine.setHost(world);
             machine.hsm().setSecret(secret.getBytes(StandardCharsets.ISO_8859_1));
+            machine.drive().insert(disk);
             outputsChanged = true;
             refreshInputs();
         }
@@ -102,6 +110,11 @@ public final class ComputerBlockEntity extends BlockEntity {
 
     public Identifier firmwareId() {
         return firmwareId;
+    }
+
+    /** Everything on the terminal at the moment. */
+    public String terminalText() {
+        return log.toString();
     }
 
     /** What this computer is running, for window titles. */
@@ -164,16 +177,8 @@ public final class ComputerBlockEntity extends BlockEntity {
             ServerPlayNetworking.send(player, new Net.EditorResult(worldPosition, false, 0, "Too long to store."));
             return;
         }
-        Firmware built;
-        try {
-            built = Architectures.get(SOURCE_ARCH).assemble(text);
-        } catch (Msp430Assembler.AsmException e) {
-            ServerPlayNetworking.send(player, new Net.EditorResult(worldPosition, false, e.line(), e.getMessage().lines().findFirst().orElse("error")));
-            return;
-        } catch (RuntimeException e) {
-            ServerPlayNetworking.send(player, new Net.EditorResult(worldPosition, false, 0, "Could not assemble: " + e.getMessage()));
-            return;
-        }
+        Firmware built = assemble(player, text);
+        if (built == null) return;
         int size = 0, vector = 1 << Architectures.get(SOURCE_ARCH).addressBits();
         boolean hasVector = false;
         for (Firmware.Segment segment : built.segments()) {
@@ -190,6 +195,107 @@ public final class ComputerBlockEntity extends BlockEntity {
         secret = password;
         restart();
         ServerPlayNetworking.send(player, new Net.EditorResult(worldPosition, true, 0, "Assembled " + size + " bytes and started."));
+    }
+
+    /** Assembles a program from the editor; on a mistake, tells the editor where and returns null. */
+    private Firmware assemble(ServerPlayer player, String text) {
+        try {
+            return Architectures.get(SOURCE_ARCH).assemble(text);
+        } catch (Msp430Assembler.AsmException e) {
+            ServerPlayNetworking.send(player, new Net.EditorResult(worldPosition, false, e.line(), e.getMessage().lines().findFirst().orElse("error")));
+        } catch (RuntimeException e) {
+            ServerPlayNetworking.send(player, new Net.EditorResult(worldPosition, false, 0, "Could not assemble: " + e.getMessage()));
+        }
+        return null;
+    }
+
+    /** The editor's "To disk": assembles the program and writes it onto the disk in the drive, for a loader to run. */
+    void programToDisk(ServerPlayer player, String text) {
+        if (!mayProgram(player) || !isNear(player) || text.length() > MAX_SOURCE) return;
+        String problem = disk == null ? "There is no disk in this computer's drive. Put one in first."
+                : disk.writeProtected() ? "The disk in the drive is write-protected." : null;
+        if (problem != null) {
+            ServerPlayNetworking.send(player, new Net.EditorResult(worldPosition, false, 0, problem));
+            return;
+        }
+        Firmware built = assemble(player, text);
+        if (built == null) return;
+        Disk made;
+        try {
+            made = Disk.program(built, Architectures.get(SOURCE_ARCH).addressBits());
+        } catch (IllegalArgumentException e) {
+            ServerPlayNetworking.send(player, new Net.EditorResult(worldPosition, false, 0, "Cannot go on a disk: " + e.getMessage()));
+            return;
+        }
+        System.arraycopy(made.data(), 0, disk.data(), 0, Disk.SIZE);
+        setChanged();
+        ServerPlayNetworking.send(player, new Net.EditorResult(worldPosition, true, 0,
+                "Wrote " + made.used() + " bytes to the disk. A computer running the loader (boot) will run it."));
+    }
+
+    /** The editor's "Lock drive": while locked, only someone who may program this computer can change its disk. */
+    void toggleDriveLock(ServerPlayer player) {
+        if (!mayProgram(player) || !isNear(player)) return;
+        setDriveLocked(!driveLocked);
+        ServerPlayNetworking.send(player, new Net.EditorResult(worldPosition, true, 0,
+                driveLocked ? "Drive locked: only you can put a disk in or take it out." : "Drive unlocked: anyone can change the disk."));
+    }
+
+    void setDriveLocked(boolean locked) {
+        driveLocked = locked;
+        setChanged();
+    }
+
+    // ---- the disk drive -------------------------------------------------------------
+
+    public Disk disk() {
+        return disk;
+    }
+
+    /** Puts a disk in the drive (null empties it) without anyone's hands being involved. */
+    void setDisk(Disk disk) {
+        this.disk = disk;
+        if (machine != null) machine.drive().insert(disk);
+        setChanged();
+    }
+
+    private boolean mayUseDrive(ServerPlayer player) {
+        if (!driveLocked || mayProgram(player)) return true;
+        player.sendOverlayMessage(Component.literal("This computer's drive is locked."));
+        return false;
+    }
+
+    /** The disk in the player's hand goes into the drive; a disk already there comes out into the hand. */
+    void insertDisk(ServerPlayer player, net.minecraft.world.InteractionHand hand) {
+        if (!mayUseDrive(player)) return;
+        Disk incoming = DiskItem.read(player.getItemInHand(hand)), old = disk;
+        setDisk(incoming);
+        player.setItemInHand(hand, old == null ? net.minecraft.world.item.ItemStack.EMPTY : DiskItem.stack(old));
+        level.playSound(null, worldPosition, SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.BLOCKS, 0.8f, 1.2f);
+        player.sendOverlayMessage(Component.literal("Disk in the drive" + (incoming.label().isEmpty() ? "." : ": " + incoming.label())));
+    }
+
+    void ejectDisk(ServerPlayer player) {
+        if (!isNear(player)) return;
+        if (disk == null) {
+            player.sendOverlayMessage(Component.literal("The drive is empty."));
+            return;
+        }
+        if (!mayUseDrive(player)) return;
+        net.minecraft.world.item.ItemStack out = DiskItem.stack(disk);
+        setDisk(null);
+        if (!player.addItem(out)) net.minecraft.world.Containers.dropItemStack(level, player.getX(), player.getY(), player.getZ(), out);
+        level.playSound(null, worldPosition, SoundEvents.ITEM_FRAME_REMOVE_ITEM, SoundSource.BLOCKS, 0.8f, 1.2f);
+        player.sendOverlayMessage(Component.literal("Disk taken out."));
+    }
+
+    /** A broken computer drops the disk that was in it. */
+    @Override public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (disk != null && level != null) {
+            net.minecraft.world.Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, DiskItem.stack(disk));
+            disk = null;
+        }
+        super.preRemoveSideEffects(pos, state);
     }
 
     void serverTick() {
@@ -378,6 +484,12 @@ public final class ComputerBlockEntity extends BlockEntity {
         out.putString("log", log.toString());
         out.putString("secret", secret);
         if (owner != null) out.putString("owner", owner.toString());
+        out.putBoolean("drive_locked", driveLocked);
+        if (disk != null) {
+            out.store("disk", Codec.BYTE_BUFFER, ByteBuffer.wrap(java.util.Arrays.copyOf(disk.data(), disk.used())));
+            out.putString("disk_label", disk.label());
+            out.putBoolean("disk_protected", disk.writeProtected());
+        }
         if (source != null) {
             out.putString("source", source);
             out.putString("source_hints", sourceHints);
@@ -404,6 +516,12 @@ public final class ComputerBlockEntity extends BlockEntity {
             owner = null;
         }
         source = in.getString("source").orElse(null);
+        driveLocked = in.getBooleanOr("drive_locked", false);
+        disk = in.read("disk", Codec.BYTE_BUFFER).map(buffer -> {
+            byte[] bytes = new byte[Math.min(buffer.remaining(), Disk.SIZE)];
+            buffer.duplicate().get(bytes);
+            return new Disk(bytes).label(in.getStringOr("disk_label", "")).writeProtected(in.getBooleanOr("disk_protected", false));
+        }).orElse(null);
         sourceHints = in.getStringOr("source_hints", "");
         savedHash = in.getIntOr("firmware_hash", 0);
         savedState = in.read("state", Codec.BYTE_BUFFER).map(buffer -> {

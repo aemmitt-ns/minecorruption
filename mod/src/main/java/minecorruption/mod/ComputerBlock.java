@@ -99,10 +99,11 @@ public final class ComputerBlock extends Block implements EntityBlock, PolymerBl
 
     @Override protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
             Player player, InteractionHand hand, BlockHitResult hit) {
-        boolean debugger = stack.is(ModContent.DEBUGGER), programmer = stack.is(ModContent.PROGRAMMER);
-        if (!debugger && !programmer) return InteractionResult.TRY_WITH_EMPTY_HAND;
+        boolean debugger = stack.is(ModContent.DEBUGGER), programmer = stack.is(ModContent.PROGRAMMER), disk = stack.is(ModContent.DISK);
+        if (!debugger && !programmer && !disk) return InteractionResult.TRY_WITH_EMPTY_HAND;
         if (player instanceof ServerPlayer sp && level.getBlockEntity(pos) instanceof ComputerBlockEntity computer) {
-            if (debugger) DebugSessions.open(sp, computer);
+            if (disk) computer.insertDisk(sp, hand);
+            else if (debugger) DebugSessions.open(sp, computer);
             else computer.openEditor(sp);
         }
         return InteractionResult.SUCCESS;
@@ -110,7 +111,8 @@ public final class ComputerBlock extends Block implements EntityBlock, PolymerBl
 
     @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (player instanceof ServerPlayer sp && level.getBlockEntity(pos) instanceof ComputerBlockEntity computer) {
-            computer.openTerminal(sp);
+            if (sp.isShiftKeyDown()) computer.ejectDisk(sp);       // sneaking, empty-handed: take the disk out
+            else computer.openTerminal(sp);
         }
         return InteractionResult.SUCCESS;
     }

@@ -99,6 +99,31 @@ public final class Net {
         @Override public Type<Reboot> type() { return TYPE; }
     }
 
+    /** Client to server: the player pressed the terminal's Eject button. */
+    public record Eject(BlockPos pos) implements CustomPacketPayload {
+        public static final Type<Eject> TYPE = new Type<>(Minecorruption.id("eject"));
+        public static final StreamCodec<ByteBuf, Eject> CODEC = StreamCodec.composite(BlockPos.STREAM_CODEC, Eject::pos, Eject::new);
+
+        @Override public Type<Eject> type() { return TYPE; }
+    }
+
+    /** Client to server, from the editor: assemble this and write it onto the disk in the drive. */
+    public record WriteDisk(BlockPos pos, String source) implements CustomPacketPayload {
+        public static final Type<WriteDisk> TYPE = new Type<>(Minecorruption.id("write_disk"));
+        public static final StreamCodec<ByteBuf, WriteDisk> CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, WriteDisk::pos, ByteBufCodecs.stringUtf8(ComputerBlockEntity.MAX_SOURCE), WriteDisk::source, WriteDisk::new);
+
+        @Override public Type<WriteDisk> type() { return TYPE; }
+    }
+
+    /** Client to server, from the editor: lock the drive, or unlock it. */
+    public record DriveLock(BlockPos pos) implements CustomPacketPayload {
+        public static final Type<DriveLock> TYPE = new Type<>(Minecorruption.id("drive_lock"));
+        public static final StreamCodec<ByteBuf, DriveLock> CODEC = StreamCodec.composite(BlockPos.STREAM_CODEC, DriveLock::pos, DriveLock::new);
+
+        @Override public Type<DriveLock> type() { return TYPE; }
+    }
+
     /** Client to server: the terminal was closed. */
     public record Close(BlockPos pos, boolean debugger) implements CustomPacketPayload {
         public static final Type<Close> TYPE = new Type<>(Minecorruption.id("close"));
@@ -121,6 +146,9 @@ public final class Net {
         PayloadTypeRegistry.serverboundPlay().register(Input.TYPE, Input.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(Close.TYPE, Close.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(Reboot.TYPE, Reboot.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(Eject.TYPE, Eject.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(DriveLock.TYPE, DriveLock.CODEC);
+        PayloadTypeRegistry.serverboundPlay().registerLarge(WriteDisk.TYPE, WriteDisk.CODEC, 200_000);
 
         ServerPlayNetworking.registerGlobalReceiver(Input.TYPE, (payload, context) -> {
             ServerPlayer player = context.player();
@@ -145,6 +173,15 @@ public final class Net {
                 computer.requestReboot(player);
             }
         });
+        ServerPlayNetworking.registerGlobalReceiver(Eject.TYPE, (payload, context) -> {
+            if (computer(context.player(), payload.pos()) instanceof ComputerBlockEntity computer) computer.ejectDisk(context.player());
+        });
+        ServerPlayNetworking.registerGlobalReceiver(DriveLock.TYPE, (payload, context) -> {
+            if (computer(context.player(), payload.pos()) instanceof ComputerBlockEntity computer) computer.toggleDriveLock(context.player());
+        });
+        ServerPlayNetworking.registerGlobalReceiver(WriteDisk.TYPE, (payload, context) -> {
+            if (computer(context.player(), payload.pos()) instanceof ComputerBlockEntity computer) computer.programToDisk(context.player(), payload.source());
+        });
         ServerPlayNetworking.registerGlobalReceiver(Close.TYPE, (payload, context) -> {
             ServerPlayer player = context.player();
             if (payload.debugger()) {
@@ -154,6 +191,10 @@ public final class Net {
                 computer.closeTerminal(player);
             }
         });
+    }
+
+    private static ComputerBlockEntity computer(ServerPlayer player, BlockPos pos) {
+        return player.level().isLoaded(pos) && player.level().getBlockEntity(pos) instanceof ComputerBlockEntity computer ? computer : null;
     }
 
     static void open(ServerPlayer player, BlockPos pos, boolean debugger, String title, String text) {

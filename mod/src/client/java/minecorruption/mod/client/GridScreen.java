@@ -98,7 +98,7 @@ abstract class GridScreen extends Screen {
 
     // ---- the row of buttons under the window ---------------------------------
 
-    private static final int BUTTON_GAP = 2, SINGLE_BUTTON_WIDTH = 12, BUTTON_DROP = 3;
+    private static final int BUTTON_GAP = 2, FEW_BUTTONS = 2, FEW_BUTTON_WIDTH = 12, BUTTON_DROP = 3;
     private int mouseX = -1, mouseY = -1;        // in the window's own units, for highlighting what is under the pointer
 
     /** The labels of the buttons under the window, left to right. None by default. */
@@ -109,16 +109,16 @@ abstract class GridScreen extends Screen {
     /** Whether a button should stay lit when the pointer is elsewhere (the page being shown, say). */
     protected boolean buttonLit(int index) { return false; }
 
-    /** Buttons are all the same width and together span the window. */
+    /** Buttons are all the same width and together span the window; just one or two sit at the left instead. */
     private int buttonWidth() {
         int n = buttonLabels().length;
-        return n == 1 ? SINGLE_BUTTON_WIDTH : (cols() - (n - 1) * BUTTON_GAP) / n;
+        return n <= FEW_BUTTONS ? FEW_BUTTON_WIDTH : (cols() - (n - 1) * BUTTON_GAP) / n;
     }
 
     /** Column where a button starts. Columns left over after dividing evenly are shared out as extra gap. */
     private int buttonColumn(int index) {
         int n = buttonLabels().length;
-        if (n == 1) return 0;
+        if (n <= FEW_BUTTONS) return index * (FEW_BUTTON_WIDTH + BUTTON_GAP);
         int spare = cols() - n * buttonWidth() - (n - 1) * BUTTON_GAP;
         return index * (buttonWidth() + BUTTON_GAP) + spare * index / (n - 1);
     }

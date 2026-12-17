@@ -40,6 +40,12 @@ public final class ModContent {
     public static final Item PROGRAMMER = Registry.register(BuiltInRegistries.ITEM, PROGRAMMER_KEY,
             new ModItem.Simple(new Item.Properties().setId(PROGRAMMER_KEY).stacksTo(1), Items.CLOCK, "Programmer"));
 
+    private static final ResourceKey<Item> DISK_KEY = ResourceKey.create(Registries.ITEM, Minecorruption.id("disk"));
+
+    /** Goes in a computer's drive: carries a program or data from one computer to another. */
+    public static final Item DISK = Registry.register(BuiltInRegistries.ITEM, DISK_KEY,
+            new DiskItem(new Item.Properties().setId(DISK_KEY).stacksTo(1)));
+
     private static final ResourceKey<Block> PLOT_STAKE_KEY = ResourceKey.create(Registries.BLOCK, Minecorruption.id("plot_stake"));
     private static final ResourceKey<Item> PLOT_STAKE_ITEM_KEY = ResourceKey.create(Registries.ITEM, Minecorruption.id("plot_stake"));
 
@@ -63,6 +69,7 @@ public final class ModContent {
             output.accept(COMPUTER_ITEM);
             output.accept(DEBUGGER);
             output.accept(PROGRAMMER);
+            output.accept(DISK);
             output.accept(PLOT_STAKE_ITEM);
         });
     }

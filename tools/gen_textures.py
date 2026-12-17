@@ -193,6 +193,31 @@ png(OUT / "item/programmer.png", art([
 (ASSETS / "items/programmer.json").write_text(json.dumps({
     "model": {"type": "minecraft:model", "model": "minecorruption:item/programmer"}}) + "\n")
 
+# the disk: a floppy, with a metal shutter and a paper label
+CASE.update({"m": (170, 176, 186, 255), "M": (120, 126, 138, 255), "l": (232, 228, 212, 255), "i": (120, 130, 150, 255)})
+png(OUT / "item/disk.png", art([
+    "................",
+    ".#############..",
+    ".#+#mmmmmMm#+##.",
+    ".#+#mmmmmMm#++#.",
+    ".#+#mmmmmMm#++#.",
+    ".#+#mmmmmmm#++#.",
+    ".#++#######+++#.",
+    ".#++++++++++++#.",
+    ".#+llllllllll+#.",
+    ".#+liiiiiiill+#.",
+    ".#+llllllllll+#.",
+    ".#+liiiiillll+#.",
+    ".#+llllllllll+#.",
+    ".#+llllllllll+#.",
+    ".##############.",
+    "................",
+], CASE))
+(ASSETS / "models/item/disk.json").write_text(json.dumps({
+    "parent": "minecraft:item/generated", "textures": {"layer0": "minecorruption:item/disk"}}, indent=2) + "\n")
+(ASSETS / "items/disk.json").write_text(json.dumps({
+    "model": {"type": "minecraft:model", "model": "minecorruption:item/disk"}}) + "\n")
+
 # the plot stake: a striped surveyor's post with a cap
 CASE.update({"w": (236, 236, 230, 255), "s": (200, 52, 44, 255), "c": (70, 60, 52, 255), "t": (232, 196, 80, 255)})
 png(OUT / "block/plot_stake.png", art(

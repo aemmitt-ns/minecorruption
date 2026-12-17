@@ -329,11 +329,11 @@ public final class TerminalScreen extends GridScreen {
     // ---- the row of buttons under the window ---------------------------
 
     /** Label, then what pressing it does: a debugger command, or one of the two special actions. */
-    private static final String PANES = "", REBOOT = "!reboot";
+    private static final String PANES = "", REBOOT = "!reboot", EJECT = "!eject";
     private static final String[][] DEBUGGER_BUTTONS = {
             {"Step", "s"}, {"Over", "n"}, {"Out", "f"}, {"Back", "back"}, {"Run", "c"}, {"Reset", "r"}, {"Hint", "hint"}, {"Panes", PANES}};
-    /** The lock's own terminal has one: restart the computer, whatever it is in the middle of. */
-    private static final String[][] TERMINAL_BUTTONS = {{"Reboot", REBOOT}};
+    /** The lock's own terminal: restart the computer, whatever it is in the middle of, or take the disk out of its drive. */
+    private static final String[][] TERMINAL_BUTTONS = {{"Reboot", REBOOT}, {"Eject disk", EJECT}};
     @Override protected String[] buttonLabels() {
         String[] labels = new String[buttons.length];
         for (int i = 0; i < labels.length; i++) labels[i] = buttons[i][0];
@@ -344,6 +344,7 @@ public final class TerminalScreen extends GridScreen {
         String action = buttons[index][1];
         if (action.equals(PANES)) panesHidden = !panesHidden;
         else if (action.equals(REBOOT)) ClientPlayNetworking.send(new Net.Reboot(pos));
+        else if (action.equals(EJECT)) ClientPlayNetworking.send(new Net.Eject(pos));
         else command(action);
     }
 
