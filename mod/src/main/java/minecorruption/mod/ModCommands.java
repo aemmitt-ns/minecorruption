@@ -14,6 +14,7 @@ import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
 
 /**
  * /minecorruption list | flash &lt;pos&gt; &lt;firmware&gt; | secret &lt;pos&gt; &lt;password&gt; | reboot &lt;pos&gt;.
@@ -22,7 +23,48 @@ import net.minecraft.resources.Identifier;
 final class ModCommands {
     private ModCommands() {}
 
+    /**
+     * The commands behind the buttons of the dialogs shown to players without the mod. Anyone
+     * may run them; each acts only on the dialog that player has open, and does nothing otherwise.
+     */
+    private static void registerDialogCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
+        dispatcher.register(Commands.literal("mcterm")
+                .executes(context -> terminalLine(context.getSource().getPlayerOrException(), ""))
+                .then(Commands.argument("line", StringArgument.greedyString())
+                        .executes(context -> terminalLine(context.getSource().getPlayerOrException(), StringArgument.getString(context, "line")))));
+        dispatcher.register(Commands.literal("mcdbg")
+                .executes(context -> debuggerLine(context.getSource().getPlayerOrException(), ""))
+                .then(Commands.argument("line", StringArgument.greedyString())
+                        .executes(context -> debuggerLine(context.getSource().getPlayerOrException(), StringArgument.getString(context, "line")))));
+        dispatcher.register(Commands.literal("mcclose").executes(context -> {
+            ServerPlayer player = context.getSource().getPlayerOrException();
+            BlockPos terminal = VanillaUi.target(player, false);
+            Boolean wasDebugger = VanillaUi.close(player);
+            if (wasDebugger == null) return 0;
+            if (wasDebugger) DebugSessions.close(player);
+            else if (terminal != null && player.level().getBlockEntity(terminal) instanceof ComputerBlockEntity computer) computer.closeTerminal(player);
+            return 1;
+        }));
+    }
+
+    private static int terminalLine(ServerPlayer player, String line) {
+        BlockPos pos = VanillaUi.target(player, false);
+        if (pos != null && player.level().isLoaded(pos) && player.level().getBlockEntity(pos) instanceof ComputerBlockEntity computer) {
+            computer.terminalInput(player, line.length() > Net.MAX_LINE ? line.substring(0, Net.MAX_LINE) : line);
+        }
+        VanillaUi.refresh(player);      // the client is waiting for an answer, whatever happened
+        return 1;
+    }
+
+    private static int debuggerLine(ServerPlayer player, String line) {
+        BlockPos pos = VanillaUi.target(player, true);
+        if (pos != null) DebugSessions.input(player, pos, line);
+        else VanillaUi.refresh(player);
+        return 1;
+    }
+
     static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        registerDialogCommands(dispatcher);
         dispatcher.register(Commands.literal("minecorruption")
                 .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("list").executes(context -> {

@@ -35,6 +35,7 @@ public class EditorTest implements FabricClientGameTest {
             """;
 
     @Override public void runTest(ClientGameTestContext ctx) {
+        if (Boolean.getBoolean("minecorruption.noClient")) return;     // only NoModTest runs in that mode
         TestInput input = ctx.getInput();
         TestSingleplayerContext world = ctx.worldBuilder().create();
         TestServerContext server = world.getServer();

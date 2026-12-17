@@ -7,6 +7,10 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
 public final class MinecorruptionClient implements ClientModInitializer {
     @Override public void onInitializeClient() {
+        // For testing what a player without the mod sees: with this set, the client offers the
+        // server none of the mod's messages, so the server treats it as an unmodified one.
+        if (Boolean.getBoolean("minecorruption.noClient")) return;
+
         ClientPlayNetworking.registerGlobalReceiver(Net.Open.TYPE, (payload, context) ->
                 context.client().gui.setScreen(new TerminalScreen(payload.pos(), payload.debugger(), payload.title(), payload.text())));
 

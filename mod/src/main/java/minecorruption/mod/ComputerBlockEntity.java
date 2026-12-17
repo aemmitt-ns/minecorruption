@@ -165,6 +165,10 @@ public final class ComputerBlockEntity extends BlockEntity {
     }
 
     void openEditor(ServerPlayer player) {
+        if (!ModClients.hasMod(player)) {
+            player.sendSystemMessage(Component.literal("Writing programs needs the Minecorruption mod installed. The terminal and debugger work without it."));
+            return;
+        }
         if (!mayProgram(player)) {
             player.sendSystemMessage(Component.literal("This computer belongs to someone else."));
             return;
@@ -283,7 +287,8 @@ public final class ComputerBlockEntity extends BlockEntity {
     void openTerminal(ServerPlayer player) {
         viewers.add(player.getUUID());
         String text = machine() == null ? "[no firmware named " + firmwareId + " is loaded]\n" : log.toString();
-        Net.open(player, worldPosition, false, title(), text);
+        if (ModClients.hasMod(player)) Net.open(player, worldPosition, false, title(), text);
+        else VanillaUi.openTerminal(player, worldPosition, title(), text);
     }
 
     void closeTerminal(ServerPlayer player) {
@@ -314,7 +319,10 @@ public final class ComputerBlockEntity extends BlockEntity {
         outputsChanged = true;
         log.setLength(0);
         unsent.setLength(0);
-        for (ServerPlayer viewer : onlineViewers()) Net.open(viewer, worldPosition, false, title(), "");
+        for (ServerPlayer viewer : onlineViewers()) {
+            if (ModClients.hasMod(viewer)) Net.open(viewer, worldPosition, false, title(), "");
+            else VanillaUi.openTerminal(viewer, worldPosition, title(), "");
+        }
         setChanged();
     }
 
@@ -356,7 +364,10 @@ public final class ComputerBlockEntity extends BlockEntity {
         if (unsent.length() == 0) return;
         String text = unsent.toString();
         unsent.setLength(0);
-        for (ServerPlayer viewer : onlineViewers()) Net.output(viewer, worldPosition, false, text);
+        for (ServerPlayer viewer : onlineViewers()) {
+            if (ModClients.hasMod(viewer)) Net.output(viewer, worldPosition, false, text);
+            else VanillaUi.terminalOutput(viewer, worldPosition, text);
+        }
     }
 
     /** Viewers who are still connected and close by; anyone else is dropped from the list. */

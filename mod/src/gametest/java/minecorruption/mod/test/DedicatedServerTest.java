@@ -25,6 +25,7 @@ public class DedicatedServerTest implements FabricClientGameTest {
     private static final BlockPos LAMP = COMPUTER.south();
 
     @Override public void runTest(ClientGameTestContext ctx) {
+        if (Boolean.getBoolean("minecorruption.noClient")) return;     // only NoModTest runs in that mode
         TestInput input = ctx.getInput();
         try (TestDedicatedServerContext server = ctx.worldBuilder().createServer();
                 TestDedicatedServerConnection connection = server.connect()) {

@@ -27,6 +27,7 @@ public class StationTest implements FabricClientGameTest {
     }
 
     @Override public void runTest(ClientGameTestContext ctx) {
+        if (Boolean.getBoolean("minecorruption.noClient")) return;     // only NoModTest runs in that mode
         try (TestSingleplayerContext world = ctx.worldBuilder().create()) {
             TestServerContext server = world.getServer();
             server.runCommand("time set noon");

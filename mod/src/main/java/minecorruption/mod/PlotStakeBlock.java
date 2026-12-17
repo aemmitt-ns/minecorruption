@@ -1,5 +1,7 @@
 package minecorruption.mod;
 
+import eu.pb4.polymer.core.api.block.PolymerBlock;
+import net.fabricmc.fabric.api.networking.v1.context.PacketContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -10,6 +12,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -18,11 +21,20 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * Planting a stake claims the plot around it for whoever planted it; removing the
  * stake gives the plot up. Inside a plot only its owner and operators can change blocks.
  */
-public final class PlotStakeBlock extends Block {
+public final class PlotStakeBlock extends Block implements PolymerBlock {
     private static final VoxelShape SHAPE = Block.box(5, 0, 5, 11, 16, 11);
 
     public PlotStakeBlock(Properties properties) {
         super(properties);
+    }
+
+    /** What a client without the mod is shown: an upright end rod, the nearest vanilla thing to a post. */
+    @Override public BlockState getPolymerBlockState(BlockState state, PacketContext context) {
+        return Blocks.END_ROD.defaultBlockState();
+    }
+
+    @Override public boolean canSyncRawToClient(PacketContext context) {
+        return ModClients.hasMod(context);
     }
 
     @Override protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {

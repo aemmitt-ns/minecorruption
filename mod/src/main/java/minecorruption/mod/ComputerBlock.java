@@ -1,6 +1,8 @@
 package minecorruption.mod;
 
+import eu.pb4.polymer.core.api.block.PolymerBlock;
 import java.util.Locale;
+import net.fabricmc.fabric.api.networking.v1.context.PacketContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
@@ -13,7 +15,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.AbstractFurnaceBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
@@ -31,7 +35,7 @@ import net.minecraft.world.phys.BlockHitResult;
  * or holding a programmer (if it is yours) to write its program.
  * Every face both reads and emits redstone, under the firmware's control.
  */
-public final class ComputerBlock extends Block implements EntityBlock {
+public final class ComputerBlock extends Block implements EntityBlock, PolymerBlock {
     /** The way the screen faces. */
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
 
@@ -51,6 +55,19 @@ public final class ComputerBlock extends Block implements EntityBlock {
     public ComputerBlock(Properties properties) {
         super(properties);
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(SCREEN, Screen.IDLE).setValue(POWERED, false));
+    }
+
+    /**
+     * What a client without the mod is shown: a blast furnace facing the same way, lit while the
+     * computer is emitting a signal. It is the same hardness and, like a computer, something you click.
+     */
+    @Override public BlockState getPolymerBlockState(BlockState state, PacketContext context) {
+        return Blocks.BLAST_FURNACE.defaultBlockState().setValue(AbstractFurnaceBlock.FACING, state.getValue(FACING))
+                .setValue(AbstractFurnaceBlock.LIT, state.getValue(POWERED));
+    }
+
+    @Override public boolean canSyncRawToClient(PacketContext context) {
+        return ModClients.hasMod(context);
     }
 
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {

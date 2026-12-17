@@ -16,6 +16,7 @@ Fabric mod for Minecraft 26.4 built on it.
     ./gradlew :mod:build                 # mod jar -> mod/build/libs/
     ./gradlew :mod:runClient             # play with the mod in a development client
     ./gradlew :mod:runClientGameTest     # automated play-throughs (single-player, then a dedicated server);
+                                         # add -PnoMod for the play-through of a client without the mod;
                                          # screenshots in mod/build/run/clientGameTest/screenshots
 
     ./gradlew :core:installDist          # terminal debugger, no Minecraft needed
@@ -70,6 +71,27 @@ Type `help` at the prompt.
 - `/minecorruption list`, `flash <pos> <firmware>`, `secret <pos> <password>`, `reboot <pos>`,
   `plots list`, `plots remove <pos>`, `plots limit <count>`
   (needs the same permission as `/setblock`).
+
+### Trying it without the mod
+
+A player whose client does not have the mod can still join a server that does, and use the
+terminal and the debugger:
+
+- The computer appears to them as a blast furnace (lit while it emits a signal), the plot
+  stake as an end rod, the debugger as a compass and the programmer as a clock, each with
+  its proper name.
+- Right-clicking a computer opens a vanilla dialog window with the lock's output and a box to
+  type in. Right-clicking with the debugger opens one with the code, registers and stack as
+  text, a command box, and buttons for step, step over, step out, step back and run.
+- Writing programs needs the mod: the programmer tells them so.
+
+It is plainer and slower than the mod's own screens: every button press redraws the window,
+and the text is not perfectly monospaced. [Polymer](https://polymer.pb4.eu) (LGPL-3.0, bundled
+in the mod jar) does the disguising.
+
+`./gradlew :mod:runClientGameTest -PnoMod` runs a play-through with a client that tells the
+server it has no mod. That client still has the mod's code loaded, so it does not prove a
+truly unmodified client can connect; that has not been tried yet.
 
 ### Levels included
 

@@ -34,10 +34,14 @@ public final class DebugSessions {
         debugger.setRunBudget(STEPS_PER_COMMAND);
         BlockPos pos = computer.getBlockPos();
         SESSIONS.put(player.getUUID(), new Session(pos, debugger));
-        Net.open(player, pos, true, "debugger: " + computer.title(),
-                "mirroring device to debugger for local analysis... done.\n"
-                        + "this is a copy: nothing you do here reaches the real device.\n"
-                        + "type help for commands.\n\n" + debugger.describe());
+        String banner = "mirroring device to debugger for local analysis... done.\n"
+                + "this is a copy: nothing you do here reaches the real device.\n"
+                + "type help for commands.\n\n" + debugger.describe();
+        if (!ModClients.hasMod(player)) {
+            VanillaUi.openDebugger(player, pos, "debugger: " + computer.title(), banner, debugger);
+            return;
+        }
+        Net.open(player, pos, true, "debugger: " + computer.title(), banner);
         sendView(player, pos, debugger);
     }
 
@@ -49,6 +53,10 @@ public final class DebugSessions {
     static void input(ServerPlayer player, BlockPos pos, String line) {
         Session session = SESSIONS.get(player.getUUID());
         if (session == null || !session.pos.equals(pos)) return;
+        if (!ModClients.hasMod(player)) {
+            VanillaUi.debuggerOutput(player, pos, "> " + line + "\n" + session.debugger.exec(line));
+            return;
+        }
         if (line.startsWith("@")) {
             session.debugger.exec(line.substring(1));       // from the screen itself (scrolling a pane): no echo
         } else {

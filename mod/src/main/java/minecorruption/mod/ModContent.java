@@ -6,9 +6,10 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.item.BlockItem;
+import eu.pb4.polymer.core.api.block.PolymerBlockUtils;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -27,17 +28,17 @@ public final class ModContent {
                     .isRedstoneConductor((state, level, pos) -> false).setId(COMPUTER_KEY)));
 
     public static final Item COMPUTER_ITEM = Registry.register(BuiltInRegistries.ITEM, COMPUTER_ITEM_KEY,
-            new BlockItem(COMPUTER, new Item.Properties().setId(COMPUTER_ITEM_KEY).useBlockDescriptionPrefix()));
+            new ModItem.ForBlock(COMPUTER, new Item.Properties().setId(COMPUTER_ITEM_KEY).useBlockDescriptionPrefix(), Items.BLAST_FURNACE, "Lock Computer"));
 
     /** Held while clicking a computer to open a debugger on a private copy of it. */
     public static final Item DEBUGGER = Registry.register(BuiltInRegistries.ITEM, DEBUGGER_KEY,
-            new Item(new Item.Properties().setId(DEBUGGER_KEY).stacksTo(1)));
+            new ModItem.Simple(new Item.Properties().setId(DEBUGGER_KEY).stacksTo(1), Items.RECOVERY_COMPASS, "Debugger"));
 
     private static final ResourceKey<Item> PROGRAMMER_KEY = ResourceKey.create(Registries.ITEM, Minecorruption.id("programmer"));
 
     /** Held while clicking a computer you own to open its program in the editor. */
     public static final Item PROGRAMMER = Registry.register(BuiltInRegistries.ITEM, PROGRAMMER_KEY,
-            new Item(new Item.Properties().setId(PROGRAMMER_KEY).stacksTo(1)));
+            new ModItem.Simple(new Item.Properties().setId(PROGRAMMER_KEY).stacksTo(1), Items.CLOCK, "Programmer"));
 
     private static final ResourceKey<Block> PLOT_STAKE_KEY = ResourceKey.create(Registries.BLOCK, Minecorruption.id("plot_stake"));
     private static final ResourceKey<Item> PLOT_STAKE_ITEM_KEY = ResourceKey.create(Registries.ITEM, Minecorruption.id("plot_stake"));
@@ -47,7 +48,7 @@ public final class ModContent {
             new PlotStakeBlock(BlockBehaviour.Properties.of().strength(1.0f).noOcclusion().setId(PLOT_STAKE_KEY)));
 
     public static final Item PLOT_STAKE_ITEM = Registry.register(BuiltInRegistries.ITEM, PLOT_STAKE_ITEM_KEY,
-            new BlockItem(PLOT_STAKE, new Item.Properties().setId(PLOT_STAKE_ITEM_KEY).useBlockDescriptionPrefix()));
+            new ModItem.ForBlock(PLOT_STAKE, new Item.Properties().setId(PLOT_STAKE_ITEM_KEY).useBlockDescriptionPrefix(), Items.END_ROD, "Plot Stake"));
 
     public static final BlockEntityType<ComputerBlockEntity> COMPUTER_ENTITY = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE, Minecorruption.id("computer"),
@@ -56,6 +57,8 @@ public final class ModContent {
     private ModContent() {}
 
     static void init() {
+        // a client without the mod has no use for our block entity's data, and would not know its type
+        PolymerBlockUtils.registerBlockEntity(COMPUTER_ENTITY);
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.REDSTONE_BLOCKS).register(output -> {
             output.accept(COMPUTER_ITEM);
             output.accept(DEBUGGER);

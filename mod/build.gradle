@@ -28,6 +28,18 @@ fabricApi {
     }
 }
 
+repositories {
+    maven {
+        name = 'Nucleoid'       // Polymer
+        url = 'https://maven.nucleoid.xyz/'
+    }
+}
+
+// `-PnoMod` makes the test client pretend not to have the mod, to check what such a player gets
+if (project.hasProperty('noMod')) {
+    loom.runs.configureEach { vmArg '-Dminecorruption.noClient=true' }
+}
+
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
@@ -36,6 +48,13 @@ dependencies {
     // the emulator core, shipped inside the mod jar
     implementation project(':core')
     include project(':core')
+
+    // Polymer (LGPL-3.0), also shipped inside the jar: it shows our block and items to
+    // clients without the mod as vanilla ones, so they can join and try things out
+    for (module in ['polymer-core', 'polymer-common', 'polymer-networking', 'polymer-reg-sync-manipulator']) {
+        implementation "eu.pb4:${module}:${project.polymer_version}"
+        include "eu.pb4:${module}:${project.polymer_version}"
+    }
 }
 
 processResources {

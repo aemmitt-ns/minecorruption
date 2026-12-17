@@ -23,6 +23,9 @@ public final class Minecorruption implements ModInitializer {
         Protection.init();
         ResourceLoader.get(PackType.SERVER_DATA).registerReloadListener(id("firmware"), new FirmwareRegistry());
         CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> ModCommands.register(dispatcher));
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> DebugSessions.close(handler.player));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            DebugSessions.close(handler.player);
+            VanillaUi.forget(handler.player);
+        });
     }
 }

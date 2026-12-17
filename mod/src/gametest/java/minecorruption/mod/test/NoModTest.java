@@ -1,0 +1,156 @@
+package minecorruption.mod.test;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import minecorruption.core.Machine;
+import minecorruption.mod.ComputerBlockEntity;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.TestInput;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerConnection;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.events.ContainerEventHandler;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.Blocks;
+
+/**
+ * What a player without the mod gets. Run with {@code ./gradlew :mod:runClientGameTest -PnoMod},
+ * which makes the client offer the server none of the mod's messages. The server then shows it
+ * vanilla stand-ins for the blocks and items, and vanilla dialogs for the terminal and debugger.
+ * <p>
+ * This client still has the mod's code loaded, so it is not proof that a truly unmodified
+ * client can join; it tests everything the server does differently once it decides a client is one.
+ */
+public class NoModTest implements FabricClientGameTest {
+    private static final BlockPos COMPUTER = new BlockPos(1000, 200, 3);
+
+    @Override public void runTest(ClientGameTestContext ctx) {
+        if (!Boolean.getBoolean("minecorruption.noClient")) return;
+        TestInput input = ctx.getInput();
+        input.resizeWindow(1600, 900);
+        try (TestDedicatedServerContext server = ctx.worldBuilder().createServer();
+                TestDedicatedServerConnection connection = server.connect()) {
+            server.runCommand("forceload add 992 -16 1015 15");
+            ctx.waitTicks(20);
+            server.runCommand("fill 996 199 -3 1004 199 7 minecraft:smooth_stone");
+            server.runCommand("setblock 1000 200 3 minecorruption:computer[facing=north]");
+            server.runCommand("setblock 1000 200 4 minecraft:redstone_lamp");
+            server.runCommand("setblock 1002 200 3 minecorruption:plot_stake");
+            server.runCommand("minecorruption flash 1000 200 3 minecorruption:door");
+            server.runCommand("tp @p 1000.5 200 0.5 0 10");
+            server.runCommand("time set noon");
+            ctx.waitTicks(40);
+            connection.waitForChunksRender();
+
+            // the blocks arrive as vanilla ones
+            String seen = ctx.computeOnClient(c -> c.level.getBlockState(COMPUTER).toString());
+            check(seen.contains("blast_furnace") && seen.contains("facing=north"), "the computer should look like a blast furnace to this client, saw " + seen);
+            String stake = ctx.computeOnClient(c -> c.level.getBlockState(new BlockPos(1002, 200, 3)).toString());
+            check(stake.contains("end_rod"), "the plot stake should look like an end rod, saw " + stake);
+            ctx.takeScreenshot("n1-no-mod-world");
+
+            // the terminal is a vanilla dialog
+            input.lookAt(COMPUTER);
+            ctx.waitTicks(2);
+            input.pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+            ctx.waitFor(c -> c.gui.screen() != null);
+            ctx.waitTicks(10);
+            String screen = ctx.computeOnClient(c -> c.gui.screen().getClass().getName());
+            check(screen.contains("dialog"), "right-clicking should open a vanilla dialog, got " + screen);
+            ctx.takeScreenshot("n2-no-mod-terminal");
+
+            submit(ctx, "letmein", "Send");
+            check(signal(server) == 0, "a wrong password must not turn the signal on");
+            submit(ctx, "hunter2", "Send");
+            check(signal(server) == 15, "the right password, typed into the dialog, should turn the signal on: " + signal(server));
+            ctx.takeScreenshot("n3-no-mod-terminal-granted");
+            String lit = ctx.computeOnClient(c -> c.level.getBlockState(COMPUTER).toString());
+            check(lit.contains("lit=true"), "the stand-in furnace should be lit while the signal is on, saw " + lit);
+            click(ctx, "Close");
+            ctx.waitTicks(30);
+            String after = ctx.computeOnClient(c -> String.valueOf(c.gui.screen()));
+            check(after.equals("null"), "Close should close the dialog, but the screen is " + after);
+
+            // the debugger is a dialog too, with buttons for the common moves
+            server.runCommand("minecorruption reboot 1000 200 3");
+            server.runCommand("item replace entity @p weapon.mainhand with minecorruption:debugger");
+            ctx.waitTicks(10);
+            String held = ctx.computeOnClient(c -> c.player.getMainHandItem().getItem() + " / " + c.player.getMainHandItem().getHoverName().getString());
+            check(held.contains("recovery_compass") && held.contains("Debugger"), "the debugger should arrive as a named compass, saw " + held);
+            input.lookAt(COMPUTER);
+            ctx.waitTicks(2);
+            input.pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+            ctx.waitFor(c -> c.gui.screen() != null);
+            ctx.waitTicks(10);
+            ctx.takeScreenshot("n4-no-mod-debugger");
+            submit(ctx, "b check", "Do command");
+            submit(ctx, "in hello", "Do command");
+            click(ctx, "Step");
+            ctx.waitTicks(20);
+            ctx.takeScreenshot("n5-no-mod-debugger-stepped");
+            Machine.State live = server.computeOnServer(s -> ((ComputerBlockEntity) s.overworld().getBlockEntity(COMPUTER)).machine().state());
+            check(live == Machine.State.WAITING_INPUT && signal(server) == 0, "the debugger dialog must not touch the real machine: " + live);
+            click(ctx, "Close");
+            ctx.waitTicks(30);
+            check(ctx.computeOnClient(c -> c.gui.screen() == null), "Close should close the debugger dialog");
+
+            // the programmer explains itself and opens nothing
+            server.runCommand("item replace entity @p weapon.mainhand with minecorruption:programmer");
+            ctx.waitTicks(10);
+            input.lookAt(COMPUTER);
+            ctx.waitTicks(2);
+            input.pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+            ctx.waitTicks(15);
+            check(ctx.computeOnClient(c -> c.gui.screen() == null), "the programmer should not open anything without the mod");
+        }
+        input.resizeWindow(854, 480);
+    }
+
+    /** Types into the dialog's text box and presses one of its buttons, as a player would with the mouse. */
+    private static void submit(ClientGameTestContext ctx, String text, String button) {
+        int[] box = ctx.computeOnClient(c -> find(c.gui.screen(), w -> w instanceof EditBox));
+        check(box != null, "the dialog should have a text box");
+        clickAt(ctx, box);
+        ctx.waitTicks(2);
+        ctx.getInput().typeChars(text);
+        ctx.waitTicks(2);
+        click(ctx, button);
+        ctx.waitTicks(20);
+    }
+
+    private static void click(ClientGameTestContext ctx, String label) {
+        int[] at = ctx.computeOnClient(c -> find(c.gui.screen(), w -> w.getMessage().getString().equals(label)));
+        check(at != null, "the dialog should have a button labelled " + label);
+        clickAt(ctx, at);
+    }
+
+    private static void clickAt(ClientGameTestContext ctx, int[] guiPosition) {
+        int gui = ctx.computeOnClient(c -> c.getWindow().getGuiScale());
+        ctx.getInput().setCursorPos(guiPosition[0] * gui, guiPosition[1] * gui);
+        ctx.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+    }
+
+    /** The middle of the first widget, however deeply nested, that matches. */
+    private static int[] find(GuiEventListener root, java.util.function.Predicate<AbstractWidget> wanted) {
+        if (root instanceof AbstractWidget w && wanted.test(w)) return new int[] {w.getX() + w.getWidth() / 2, w.getY() + w.getHeight() / 2};
+        if (root instanceof ContainerEventHandler container) {
+            for (GuiEventListener child : container.children()) {
+                int[] found = find(child, wanted);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private static int signal(TestServerContext server) {
+        return server.computeOnServer(s -> s.overworld().getSignal(COMPUTER, Direction.NORTH));
+    }
+
+    private static void check(boolean ok, String message) {
+        if (!ok) throw new AssertionError(message);
+    }
+}
