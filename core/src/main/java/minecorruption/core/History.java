@@ -13,7 +13,8 @@ import java.util.Arrays;
  * every memory byte it overwrote, and the devices' state if it touched a device.
  * Fixed-size ring buffers, so recording costs nothing but a few array writes per step.
  * <p>
- * What cannot be undone: text already printed, and random numbers already drawn.
+ * What cannot be undone: text already printed, random numbers already drawn, and
+ * anything written onto a disk.
  */
 final class History implements Bus.Journal {
     static final int STEPS = 8192, WRITES = 65536;
@@ -116,6 +117,7 @@ final class History implements Bus.Journal {
             machine.console().save(out);
             machine.hsm().save(out);
             machine.mpu().save(out);
+            machine.drive().save(out);
             byte[] now = bytes.toByteArray();
             return deviceState != null && Arrays.equals(now, deviceState) ? deviceState : now;
         } catch (IOException e) {
@@ -130,6 +132,7 @@ final class History implements Bus.Journal {
             machine.console().load(in);
             machine.hsm().load(in);
             machine.mpu().load(in);
+            machine.drive().load(in);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

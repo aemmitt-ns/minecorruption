@@ -12,6 +12,7 @@ import java.util.Map;
 import minecorruption.core.Architecture;
 import minecorruption.core.Architectures;
 import minecorruption.core.Debugger;
+import minecorruption.core.Disk;
 import minecorruption.core.Firmware;
 import minecorruption.core.FirmwareFiles;
 import minecorruption.core.Host;
@@ -25,15 +26,18 @@ import minecorruption.core.RedstonePort;
  *   run   FIRMWARE            use it as a player would: its terminal, and what its redstone does
  *   debug FIRMWARE            the debugger
  *   test  FIRMWARE SCRIPT...  check it against test scripts (see ScriptTest)
+ *   mkdisk FIRMWARE FILE      write it out as a disk that the loader firmware can run
  * </pre>
  * FIRMWARE is a .s or .hex file. Options: --secret TEXT (the security module's password),
  * --seed N (make random numbers repeatable), --no-source (in debug, hide the C source lines,
- * to see exactly what a player sees), --arch NAME. With no arguments: debug the demo lock.
+ * to see exactly what a player sees), --disk FILE (a file to use as the disk in the
+ * drive; it is written back if the program changes it), --arch NAME. With no arguments: debug the demo lock.
  */
 public final class Main {
     public static void main(String[] args) throws IOException {
         String mode = "debug", archId = "msp430", secret = null;
         Long seed = null;
+        Path diskFile = null;
         boolean showSource = true;
         List<String> files = new ArrayList<>();
         for (int i = 0; i < args.length; i++) {
@@ -41,8 +45,9 @@ public final class Main {
                 case "--arch" -> archId = args[++i];
                 case "--secret" -> secret = args[++i];
                 case "--seed" -> seed = Long.parseLong(args[++i]);
+                case "--disk" -> diskFile = Path.of(args[++i]);
                 case "--no-source" -> showSource = false;
-                case "run", "debug", "test" -> {
+                case "run", "debug", "test", "mkdisk" -> {
                     if (files.isEmpty()) mode = args[i];
                     else files.add(args[i]);
                 }
@@ -53,6 +58,13 @@ public final class Main {
         Firmware firmware = files.isEmpty() ? arch.assemble(resource("/minecorruption/firmware/door.s"))
                 : FirmwareFiles.load(arch, Path.of(files.get(0)));
 
+        if (mode.equals("mkdisk")) {       // FIRMWARE OUT: the program as a disk the loader can run
+            if (files.size() != 2) throw new IllegalArgumentException("mkdisk needs a program and a file to write");
+            Disk made = Disk.program(firmware, arch.addressBits());
+            Files.write(Path.of(files.get(1)), java.util.Arrays.copyOf(made.data(), made.used()));
+            System.out.println("wrote " + files.get(1) + " (" + made.used() + " of " + Disk.SIZE + " bytes)");
+            return;
+        }
         if (mode.equals("test")) {
             int failures = 0;
             for (String script : files.subList(1, files.size())) {
@@ -65,9 +77,23 @@ public final class Main {
         Machine machine = new Machine(arch, firmware);
         if (secret != null) machine.hsm().setSecret(secret.getBytes(StandardCharsets.ISO_8859_1));
         if (seed != null) machine.rng().setSeed(seed);
+        Disk disk = null;
+        byte[] diskBefore = null;
+        if (diskFile != null) {       // a file standing in for a disk: read now, and written back if the program changes it
+            diskBefore = java.nio.file.Files.exists(diskFile) ? java.nio.file.Files.readAllBytes(diskFile) : new byte[0];
+            disk = new Disk(diskBefore).label(diskFile.getFileName().toString());
+            machine.drive().insert(disk);
+        }
         try (LineReader in = new LineReader()) {
             if (mode.equals("run")) terminal(machine, in);
             else debugger(machine, in, files.isEmpty() || !showSource ? Map.of() : sourceLines(Path.of(files.get(0))));
+        }
+        if (disk != null) {
+            byte[] after = java.util.Arrays.copyOf(disk.data(), Math.max(disk.used(), Math.min(diskBefore.length, Disk.SIZE)));
+            if (!java.util.Arrays.equals(after, diskBefore)) {
+                java.nio.file.Files.write(diskFile, after);
+                System.out.println("[disk written back to " + diskFile + "]");
+            }
         }
     }
 

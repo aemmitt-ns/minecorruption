@@ -36,7 +36,8 @@ public final class Debugger {
             dis [addr] [n]       disassemble n instructions (default 10, from pc)
             in <text>            answer an input prompt (\\xNN for a raw byte)
             inhex <hex bytes>    answer an input prompt with raw bytes
-            io                   show the redstone ports
+            io                   show the redstone ports and the disk drive
+            disk [offset]        hex dump what is on the disk in the drive
             rsin <face> <0-f>    pretend a redstone signal arrives at a face
             reset, r             power-cycle the machine
             calc <sum>           a calculator, e.g.  calc 0x41 ^ 0x2a
@@ -171,6 +172,16 @@ public final class Debugger {
                 case "in" -> input(InputText.parse(trimmed.length() > 2 ? trimmed.substring(3) : ""));
                 case "inhex" -> input(hex(trimmed.substring(5)));
                 case "io" -> io();
+                case "disk" -> {
+                    Disk disk = m.drive().disk();
+                    if (disk == null) {
+                        line("the drive is empty");
+                    } else {
+                        int from = t.length > 1 ? Math.min(value(t[1]) & ~0xF, Disk.SIZE - 0x10) : 0;
+                        diskLine(disk);
+                        dump(disk.data(), from, Math.min(0x80, Disk.SIZE - from));
+                    }
+                }
                 case "rsin" -> {
                     int face = RedstonePort.FACES.indexOf(t[1].toLowerCase(Locale.ROOT));
                     if (face < 0) throw new IllegalArgumentException("faces: " + String.join(" ", RedstonePort.FACES));
@@ -478,6 +489,27 @@ public final class Debugger {
         RedstonePort p = m.redstone();
         for (int f = 0; f < 6; f++) {
             line(String.format("%-6s in %2d   out %2d", RedstonePort.FACES.get(f), p.input(f), p.output(f)));
+        }
+        if (m.drive().disk() == null) line("disk   none");
+        else diskLine(m.drive().disk());
+    }
+
+    private void diskLine(Disk disk) {
+        line("disk   " + (disk.label().isEmpty() ? "(no label)" : "\"" + disk.label() + "\"") + ", " + disk.used() + " of " + Disk.SIZE
+                + " bytes used" + (disk.writeProtected() ? ", write-protected" : ""));
+    }
+
+    /** A hex dump of part of an array, in the same layout as memory. */
+    private void dump(byte[] data, int from, int n) {
+        for (int row = 0; row < n; row += 16) {
+            StringBuilder hex = new StringBuilder(), text = new StringBuilder();
+            for (int i = 0; i < 16; i++) {
+                int b = data[from + row + i] & 0xFF;
+                hex.append(String.format("%02x", b));
+                text.append(b >= 0x20 && b < 0x7F ? (char) b : '.');
+                if (i % 2 == 1) hex.append(' ');
+            }
+            line(String.format("%04x", from + row) + ":  " + hex + " " + text);
         }
     }
 

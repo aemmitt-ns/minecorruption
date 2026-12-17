@@ -18,7 +18,7 @@ public final class Machine {
     /** Something to stop on when it changes: a register, or {@code length} bytes of memory. */
     public record Watch(boolean register, int target, int length) {}
 
-    private static final int MAGIC = 0x4D434F52, VERSION = 2;   // "MCOR"
+    private static final int MAGIC = 0x4D434F52, VERSION = 3;   // "MCOR"
 
     private final Architecture arch;
     private final Firmware firmware;
@@ -29,6 +29,7 @@ public final class Machine {
     private final Rng rng = new Rng();
     private final Hsm hsm;
     private final Mpu mpu;
+    private final DiskDrive drive;
     private final Set<Integer> breakpoints = new TreeSet<>();
     private State state;
     private String faultMessage;
@@ -50,6 +51,8 @@ public final class Machine {
         bus.map(arch.ioBase() + 0x30, hsm);
         mpu = new Mpu(bus.size());
         bus.map(arch.ioBase() + 0x40, mpu);
+        drive = new DiskDrive(bus);
+        bus.map(arch.ioBase() + 0x50, drive);
         bus.setGuard(mpu);
         cpu = arch.createCpu(bus);
         reset();
@@ -63,6 +66,7 @@ public final class Machine {
         console.reset();
         hsm.reset();
         mpu.reset();
+        drive.reset();
         cpu.reset();
         state = State.RUNNING;
         faultMessage = null;
@@ -148,6 +152,7 @@ public final class Machine {
     public void setHost(Host host) {
         redstone.host = host;
         console.host = host;
+        drive.host = host;
     }
 
     /** Runs up to {@code budget} instructions, stopping early at a breakpoint or when the machine can't go on. */
@@ -209,7 +214,7 @@ public final class Machine {
         if (history != null) history.end();
     }
 
-    /** Complete machine state, for saving with the block and for {@link #mirror()}. Breakpoints are not included. */
+    /** Complete machine state, for saving with the block and for {@link #mirror()}. Breakpoints and the disk in the drive are not included. */
     public byte[] snapshot() {
         try {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream(bus.size() + 256);
@@ -225,6 +230,7 @@ public final class Machine {
             console.save(out);
             hsm.save(out);
             mpu.save(out);
+            drive.save(out);
             out.write(bus.ram());
             return bytes.toByteArray();
         } catch (IOException e) {
@@ -238,7 +244,7 @@ public final class Machine {
             DataInputStream in = new DataInputStream(new ByteArrayInputStream(snapshot));
             if (in.readInt() != MAGIC) throw new IllegalArgumentException("not a machine snapshot");
             int version = in.readInt();
-            if (version != VERSION) throw new IllegalArgumentException("unsupported snapshot version " + version);
+            if (version != VERSION && version != 2) throw new IllegalArgumentException("unsupported snapshot version " + version);
             String id = in.readUTF();
             if (!id.equals(arch.id())) throw new IllegalArgumentException("snapshot is for " + id + ", not " + arch.id());
             state = State.values()[in.readByte()];
@@ -250,6 +256,8 @@ public final class Machine {
             console.load(in);
             hsm.load(in);
             mpu.load(in);
+            if (version >= 3) drive.load(in);       // version 2 is from before there was a drive
+            else drive.reset();
             in.readFully(bus.ram());
             resumingFromBreakpoint = false;
             if (history != null) history.clear();
@@ -261,11 +269,13 @@ public final class Machine {
     /**
      * An independent copy in the same state, attached to no host. This is what the
      * debugger works on: nothing done to the copy can reach the real block. The copy
-     * does not get the security module's secret or the random generator's state.
+     * does not get the security module's secret or the random generator's state. It does
+     * get a copy of the disk in the drive, so a program that uses one can be followed.
      */
     public Machine mirror() {
         Machine copy = new Machine(arch, firmware);
         copy.restore(snapshot());
+        if (drive.disk() != null) copy.drive.insert(drive.disk().copy());
         return copy;
     }
 
@@ -278,6 +288,7 @@ public final class Machine {
     public Rng rng() { return rng; }
     public Hsm hsm() { return hsm; }
     public Mpu mpu() { return mpu; }
+    public DiskDrive drive() { return drive; }
     public Set<Integer> breakpoints() { return breakpoints; }
     public State state() { return state; }
     public String faultMessage() { return faultMessage; }

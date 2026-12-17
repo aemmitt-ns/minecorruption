@@ -1,0 +1,5 @@
+The note is not kept in this computer. It is on the disk, so it goes wherever the disk goes.
+---
+Type "io" to see whether a disk is in the drive, and "disk" to see what is on it.
+---
+Watch the DISK registers at 0x70: a position, an address, a length, then an order. 1 reads, 2 writes.

@@ -1,0 +1,5 @@
+This computer has no lock of its own. It runs whatever program is on the disk in its drive.
+---
+Type "disk" to look at what is on the disk. A program disk starts with MC, then where the program goes, how long it is and where it starts.
+---
+Follow the loader with s until it jumps: from there on you are inside the program that came off the disk.

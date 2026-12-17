@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 import minecorruption.core.Architecture;
+import minecorruption.core.Disk;
 import minecorruption.core.Firmware;
 import minecorruption.core.Host;
 import minecorruption.core.InputText;
@@ -27,6 +28,11 @@ import minecorruption.core.RedstonePort;
  *   secret TEXT        set the security module's password
  *   seed N             make its random numbers repeatable
  *   reboot             restart it
+ *   disk TEXT          put a disk holding TEXT in the drive (\xNN gives any byte)
+ *   diskfile FILE      put a disk holding that file's bytes in the drive (FILE is beside the script)
+ *   protect            write-protect the disk in the drive
+ *   eject              take the disk out
+ *   ondisk TEXT        the disk in the drive has TEXT on it somewhere
  * </pre>
  * Before each check the program is run until it stops or has clearly settled.
  */
@@ -86,6 +92,18 @@ final class ScriptTest {
                     }
                     case "secret" -> m.hsm().setSecret(rest.getBytes(StandardCharsets.ISO_8859_1));
                     case "seed" -> m.rng().setSeed(Long.parseLong(rest));
+                    case "disk" -> m.drive().insert(new Disk(InputText.parse(rest)));
+                    case "diskfile" -> m.drive().insert(new Disk(Files.readAllBytes(script.resolveSibling(rest))));
+                    case "protect" -> m.drive().disk().writeProtected(true);
+                    case "eject" -> m.drive().eject();
+                    case "ondisk" -> {
+                        m.run(SETTLE_STEPS);
+                        Disk disk = m.drive().disk();
+                        String all = disk == null ? "" : new String(disk.data(), StandardCharsets.ISO_8859_1);
+                        String want = new String(InputText.parse(rest), StandardCharsets.ISO_8859_1);
+                        if (disk == null) problem = "the drive is empty";
+                        else if (!all.contains(want)) problem = "\"" + rest + "\" is not on the disk";
+                    }
                     case "reboot" -> {
                         m.reset();
                         printed.setLength(0);
