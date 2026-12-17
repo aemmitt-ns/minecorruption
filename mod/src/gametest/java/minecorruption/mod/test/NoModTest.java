@@ -73,6 +73,12 @@ public class NoModTest implements FabricClientGameTest {
             ctx.takeScreenshot("n2-no-mod-terminal");
 
             submit(ctx, "letmein", "Send");
+            long stepsBefore = server.computeOnServer(s -> ((ComputerBlockEntity) s.overworld().getBlockEntity(COMPUTER)).machine().steps());
+            click(ctx, "Reboot");
+            ctx.waitTicks(20);
+            long stepsAfter = server.computeOnServer(s -> ((ComputerBlockEntity) s.overworld().getBlockEntity(COMPUTER)).machine().steps());
+            check(stepsAfter < stepsBefore, "the dialog's Reboot button should restart the program (steps " + stepsBefore + " -> " + stepsAfter + ")");
+            check(ctx.computeOnClient(c -> String.valueOf(c.gui.screen())).contains("dialog"), "the terminal dialog should be shown again after a reboot");
             check(signal(server) == 0, "a wrong password must not turn the signal on");
             submit(ctx, "hunter2", "Send");
             check(signal(server) == 15, "the right password, typed into the dialog, should turn the signal on: " + signal(server));

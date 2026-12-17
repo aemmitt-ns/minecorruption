@@ -151,6 +151,7 @@ public final class VanillaUi {
         } else {
             for (String l : tail(s.text.toString(), TERMINAL_LINES)) line(body, l, TEXT);
             buttons.add(button("Send", "mcterm $(line)"));
+            buttons.add(button("Reboot", "mcreboot"));
             inputLabel = "Type here";
         }
         String title = s.debugger ? s.title + "  (" + s.previous.status() + ")" : s.title;
@@ -159,7 +160,7 @@ public final class VanillaUi {
                 false, DialogAction.WAIT_FOR_RESPONSE,
                 List.of(new PlainMessage(body, BODY_WIDTH)),
                 List.of(new Input("line", new TextInput(300, Component.literal(inputLabel), true, "", 256, Optional.empty()))));
-        Dialog dialog = new MultiActionDialog(common, buttons, Optional.of(button("Close", "mcclose")), s.debugger ? 6 : 1);
+        Dialog dialog = new MultiActionDialog(common, buttons, Optional.of(button("Close", "mcclose")), s.debugger ? 6 : 2);
         player.openDialog(Holder.direct(dialog));
     }
 

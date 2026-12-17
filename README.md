@@ -30,6 +30,7 @@ Type `help` at the prompt.
 - **Lock Computer** and **Plot Stake** blocks, **Debugger** and **Programmer** items, all in the
   creative Redstone tab.
 - Right-click the computer for its terminal. Type a line and press Enter; `\xNN` enters a raw byte.
+  The Reboot button restarts the computer at any time, including while it is waiting for input.
 - Right-click it holding the debugger for a debugger on a private copy of the machine.
   Nothing done there reaches the real block.
   With enough room it shows panes: code around the current instruction, registers, memory,

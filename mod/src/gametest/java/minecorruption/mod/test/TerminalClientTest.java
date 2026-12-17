@@ -64,6 +64,21 @@ public class TerminalClientTest implements FabricClientGameTest {
 
         type(ctx, "letmein");
         check(signal(server) == 0, "wrong password must not open the door");
+
+        // the Reboot button restarts a computer even while it is waiting for input
+        long stepsBefore = server.computeOnServer(s -> computer(s, COMPUTER).machine().steps());
+        int[] reboot = ctx.computeOnClient(c -> ((TerminalScreen) c.gui.screen()).buttonPosition("Reboot"));
+        int scale = ctx.computeOnClient(c -> c.getWindow().getGuiScale());
+        input.setCursorPos(reboot[0] * scale, reboot[1] * scale);
+        input.pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        ctx.waitTicks(15);
+        long stepsAfter = server.computeOnServer(s -> computer(s, COMPUTER).machine().steps());
+        Machine.State restarted = server.computeOnServer(s -> computer(s, COMPUTER).machine().state());
+        check(stepsAfter < stepsBefore && restarted == Machine.State.WAITING_INPUT,
+                "Reboot should start the program again from the top (steps " + stepsBefore + " -> " + stepsAfter + ", " + restarted + ")");
+        check(ctx.computeOnClient(c -> c.gui.screen() instanceof TerminalScreen), "the terminal should stay open across a reboot");
+        ctx.takeScreenshot("2a-terminal-rebooted");
+        type(ctx, "letmein");
         type(ctx, "hunter2");
         check(signal(server) == 15, "right password should open the door, signal=" + signal(server));
         ctx.takeScreenshot("3-terminal-granted");

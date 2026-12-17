@@ -91,6 +91,14 @@ public final class Net {
         @Override public Type<Input> type() { return TYPE; }
     }
 
+    /** Client to server: the player pressed the terminal's Reboot button. */
+    public record Reboot(BlockPos pos) implements CustomPacketPayload {
+        public static final Type<Reboot> TYPE = new Type<>(Minecorruption.id("reboot"));
+        public static final StreamCodec<ByteBuf, Reboot> CODEC = StreamCodec.composite(BlockPos.STREAM_CODEC, Reboot::pos, Reboot::new);
+
+        @Override public Type<Reboot> type() { return TYPE; }
+    }
+
     /** Client to server: the terminal was closed. */
     public record Close(BlockPos pos, boolean debugger) implements CustomPacketPayload {
         public static final Type<Close> TYPE = new Type<>(Minecorruption.id("close"));
@@ -112,6 +120,7 @@ public final class Net {
         PayloadTypeRegistry.serverboundPlay().registerLarge(SaveProgram.TYPE, SaveProgram.CODEC, 200_000);
         PayloadTypeRegistry.serverboundPlay().register(Input.TYPE, Input.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(Close.TYPE, Close.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(Reboot.TYPE, Reboot.CODEC);
 
         ServerPlayNetworking.registerGlobalReceiver(Input.TYPE, (payload, context) -> {
             ServerPlayer player = context.player();
@@ -127,6 +136,13 @@ public final class Net {
             if (player.level().isLoaded(payload.pos())
                     && player.level().getBlockEntity(payload.pos()) instanceof ComputerBlockEntity computer) {
                 computer.program(player, payload.source(), payload.hints(), payload.secret());
+            }
+        });
+        ServerPlayNetworking.registerGlobalReceiver(Reboot.TYPE, (payload, context) -> {
+            ServerPlayer player = context.player();
+            if (player.level().isLoaded(payload.pos())
+                    && player.level().getBlockEntity(payload.pos()) instanceof ComputerBlockEntity computer) {
+                computer.requestReboot(player);
             }
         });
         ServerPlayNetworking.registerGlobalReceiver(Close.TYPE, (payload, context) -> {

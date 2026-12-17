@@ -310,6 +310,14 @@ public final class ComputerBlockEntity extends BlockEntity {
         setChanged();
     }
 
+    /**
+     * The terminal's Reboot button: anyone standing at the computer may restart it, whatever it is
+     * doing. Without this a program that keeps asking for input could never be started afresh.
+     */
+    void requestReboot(ServerPlayer player) {
+        if (isNear(player)) reboot();
+    }
+
     void reboot() {
         Machine m = machine();
         if (m == null) return;

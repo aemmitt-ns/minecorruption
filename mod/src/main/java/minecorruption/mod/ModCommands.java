@@ -38,6 +38,15 @@ final class ModCommands {
                 .executes(context -> debuggerLine(context.getSource().getPlayerOrException(), ""))
                 .then(Commands.argument("line", StringArgument.greedyString())
                         .executes(context -> debuggerLine(context.getSource().getPlayerOrException(), StringArgument.getString(context, "line")))));
+        dispatcher.register(Commands.literal("mcreboot").executes(context -> {
+            ServerPlayer player = context.getSource().getPlayerOrException();
+            BlockPos pos = VanillaUi.target(player, false);
+            if (pos != null && player.level().isLoaded(pos) && player.level().getBlockEntity(pos) instanceof ComputerBlockEntity computer) {
+                computer.requestReboot(player);     // which shows the terminal again, from the start
+            }
+            VanillaUi.refresh(player);
+            return 1;
+        }));
         dispatcher.register(Commands.literal("mcclose").executes(context -> {
             ServerPlayer player = context.getSource().getPlayerOrException();
             BlockPos terminal = VanillaUi.target(player, false);
