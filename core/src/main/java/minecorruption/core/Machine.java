@@ -193,15 +193,15 @@ public final class Machine {
         int max = console.maxLength(), addr = console.bufferAddress();
         int n = Math.min(max, data.length);
         if (history != null) {
-            if (n + 1 > History.WRITES) history.clear();     // too much to remember: undo stops here
+            if (n > History.WRITES) history.clear();          // too much to remember: undo stops here
             history.begin();
             history.deviceWrite();
         }
         console.complete(n);
         state = State.RUNNING;
         try {
+            // exactly the bytes that arrived: marking the end is the program's business, not the device's
             for (int i = 0; i < n; i++) bus.write8(addr + i, data[i]);
-            if (n < max) bus.write8(addr + n, 0);
         } catch (CpuFault f) {          // the buffer reached into a write-protected page
             state = State.FAULTED;
             faultMessage = f.getMessage();

@@ -77,7 +77,9 @@ scripts, and exits non-zero if any fail, so it can be used as a check before sha
 `sdk/mc.h` is the whole reference and is short enough to read. In outline:
 
 - **Terminal**: `mc_printf` (`%d %u %x %s %c`, with widths like `%04x`), `mc_puts`, `mc_putc`,
-  `mc_put_dec`, `mc_put_hex`, `mc_gets`, `mc_parse_dec`, `mc_parse_hex`
+  `mc_put_dec`, `mc_put_hex`, `mc_parse_dec`, `mc_parse_hex`
+- **Input**: `mc_read` stores exactly the bytes typed and nothing else; `mc_gets` is the same
+  with a 0 added after them. The machine itself never adds one.
 - **Redstone**: `mc_redstone(face, level)`, `mc_redstone_in(face)`
 - **Random numbers**: `mc_random`, `mc_random_below`
 - **Security module**: `mc_check_password`, `mc_open_with_password`

@@ -44,7 +44,12 @@ eol:    mov.b #10, &CON_TX
 gets:   mov   r15, &CON_BUF
         mov   r14, &CON_LEN
         mov.b #1, &CON_CTL
-        ret
+        mov   &CON_CNT, r13         ; the machine stores just what was typed,
+        cmp   r13, r14              ; so mark the end with a 0, unless the
+        jz    gdone                 ; buffer was filled right up
+        add   r15, r13
+        mov.b #0, 0(r13)
+gdone:  ret
 
 ask:    .asciz "Enter the four-character code."
 nope:   .asciz "That does not add up."

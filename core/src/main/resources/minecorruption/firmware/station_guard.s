@@ -48,7 +48,12 @@ pdone:  ret
 gets:   mov   r15, &CON_BUF
         mov   r14, &CON_LEN
         mov.b #1, &CON_CTL
-        ret
+        mov   &CON_CNT, r13         ; the machine stores just what was typed,
+        cmp   r13, r14              ; so mark the end with a 0, unless the
+        jz    gdone                 ; buffer was filled right up
+        add   r15, r13
+        mov.b #0, 0(r13)
+gdone:  ret
 
 banner: .asciz "RELAY STATION - GUARD\nBadge list: 0 entries.\n"
 ask:    .asciz "Badge number?\n"

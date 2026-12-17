@@ -13,8 +13,10 @@ import java.io.IOException;
  *   +0x6  CTL  write 1 to request a line; the CPU stops until the player answers
  *   +0x8  CNT  16-bit number of bytes the last request stored (read-only)
  * </pre>
- * At most LEN bytes are stored at BUF. A 0 terminator is added only if fewer
- * than LEN bytes arrived, so LEN bounds everything the device writes.
+ * Exactly the bytes the player typed are stored at BUF, at most LEN of them, and
+ * nothing else is touched: no 0 is added to mark the end. A program that wants one
+ * writes it itself, at BUF + CNT. So LEN bounds everything the device writes, and a
+ * program can read raw bytes without the device changing what it asked for.
  */
 public final class Console implements Device {
     public static final int SIZE = 0x10, TX = 0x0, BUF = 0x2, LEN = 0x4, CTL = 0x6, CNT = 0x8;

@@ -196,7 +196,8 @@ and `./mc run`, `./mc debug` and `./mc test` try it in the emulator from the com
 | `0x61`        | `MPU_PERM` | that page's permissions: bit 0 writable, bit 1 executable |
 | `0x62`        | `MPU_CTL`  | bit 0 enforce permissions, bit 1 lock them until reset   |
 
-Input stores at most `CON_LEN` bytes and adds a 0 terminator only if fewer arrived.
+Input stores exactly the bytes the player typed, at most `CON_LEN` of them, and touches
+nothing else: marking the end with a 0 is the program's own business, at `CON_BUF + CON_CNT`.
 
 The security module's password is set per block with `/minecorruption secret` and is never in
 the machine's memory. A debugger mirror gets neither the password nor the random generator's

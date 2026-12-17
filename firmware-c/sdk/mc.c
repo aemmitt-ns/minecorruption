@@ -25,20 +25,16 @@ void mc_put_hex(unsigned value) {
     for (int shift = 12; shift >= 0; shift -= 4) mc_putc(digits[(value >> shift) & 15]);
 }
 
-unsigned mc_gets(char *buf, unsigned max) {
-    CON_BUF = (unsigned)buf;
-    CON_LEN = max;
-    CON_CTL = 1;                /* the machine waits here until the player answers */
-    unsigned count = CON_CNT;
-    buf[count] = 0;
-    return count;
-}
-
 unsigned mc_read(char *buf, unsigned max) {
     CON_BUF = (unsigned)buf;
     CON_LEN = max;
     CON_CTL = 1;                /* the machine waits here until the player answers */
-    unsigned count = CON_CNT;
+    return CON_CNT;
+}
+
+unsigned mc_gets(char *buf, unsigned max) {
+    unsigned count = mc_read(buf, max);
+    buf[count] = 0;             /* the 0 is this function's doing, not the machine's */
     return count;
 }
 

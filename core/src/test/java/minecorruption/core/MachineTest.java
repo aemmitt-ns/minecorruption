@@ -113,7 +113,8 @@ class MachineTest {
         assertEquals(15, doorSignal(m));
     }
 
-    @Test void inputIsBoundedByLenAndTerminatedOnlyWhenShorter() {
+    /** The device stores precisely the bytes that arrived: no terminator, and nothing beyond them touched. */
+    @Test void inputStoresExactlyWhatArrivedAndNothingElse() {
         Machine m = new Machine(ARCH, ARCH.assemble("""
                 .org 0x4400
                 start: mov #0x2000, &CON_BUF
@@ -128,17 +129,39 @@ class MachineTest {
                 """));
         m.bus().write8(0x2004, 0x77);
         assertEquals(Machine.Stop.WAITING_INPUT, m.run(BIG));
-        m.provideInput(ascii("abcdefgh"));
+        m.provideInput(ascii("abcdefgh"));          // longer than LEN: cut to four bytes
         assertEquals(Machine.Stop.WAITING_INPUT, m.run(BIG));
         assertEquals('d', m.bus().read8(0x2003));
-        assertEquals(0x77, m.bus().read8(0x2004));
-        m.provideInput(ascii("xy"));
+        assertEquals(0x77, m.bus().read8(0x2004));  // nothing is written past LEN
+
+        m.provideInput(ascii("xy"));                // shorter: the rest of the buffer is left as it was
         assertEquals(Machine.Stop.HALTED, m.run(BIG));
         assertEquals(4, m.cpu().register(4));
         assertEquals(2, m.cpu().register(5));
         assertEquals('y', m.bus().read8(0x2001));
-        assertEquals(0, m.bus().read8(0x2002));
+        assertEquals('c', m.bus().read8(0x2002), "the device must not add a terminator");
         assertEquals('d', m.bus().read8(0x2003));
+        assertEquals(0x77, m.bus().read8(0x2004));
+    }
+
+    /** A zero byte is ordinary input, and reaches memory like any other. */
+    @Test void inputMayContainZeroBytes() {
+        Machine m = new Machine(ARCH, ARCH.assemble("""
+                .org 0x4400
+                start: mov #0x2000, &CON_BUF
+                 mov #8, &CON_LEN
+                 mov.b #1, &CON_CTL
+                 mov &CON_CNT, r4
+                 bis #0x10, sr
+                .org 0xfffe
+                .word start
+                """));
+        assertEquals(Machine.Stop.WAITING_INPUT, m.run(BIG));
+        m.provideInput(new byte[] {'a', 0, 'b'});
+        assertEquals(Machine.Stop.HALTED, m.run(BIG));
+        assertEquals(3, m.cpu().register(4));
+        assertEquals(0, m.bus().read8(0x2001));
+        assertEquals('b', m.bus().read8(0x2002));
     }
 
     @Test void breakpointsStopAndResume() {
@@ -282,9 +305,12 @@ class MachineTest {
         Debugger d = new Debugger(door().mirror());
         Machine m = d.machine();
         d.exec("c");
+        d.exec("b check");
+        d.exec("in hello");                             // run as far as the password check
+        d.exec("u check");
         assertTrue(d.exec("watch r13").contains("watching r13"));
-        String out = d.exec("in hello");                // check loads the first character into r13
-        assertTrue(out.contains("r13 changed: 0000 -> 0068"), out);
+        String out = d.exec("c");                       // check loads the first character into r13
+        assertTrue(out.contains("r13 changed:") && out.contains("-> 0068"), out);
         assertTrue(d.exec("dis pc 1").contains("cmp.b"));
         d.exec("unwatch r13");
 

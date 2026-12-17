@@ -45,12 +45,23 @@ void mc_put_dec(unsigned value) MC_LIB(mc_put_dec);
 /* Prints a number as exactly four lower-case hex digits: 0000, 00ff, beef. */
 void mc_put_hex(unsigned value) MC_LIB(mc_put_hex);
 
+/* Asks the player for a line and waits until they answer, storing exactly the bytes
+ * they typed and nothing else: no 0 is added to mark the end.
+ *
+ *   buf   where to put what they typed
+ *   max   the most bytes to accept; anything typed beyond that is thrown away
+ *
+ * Returns the number of bytes stored. Use this when the level cares about precisely
+ * which bytes land where. mc_gets is the same thing with a 0 added for you. */
+unsigned mc_read(char *buf, unsigned max) MC_LIB(mc_read);
+
 /* Asks the player for a line and waits, for as long as it takes, until they answer.
  *
  *   buf   where to put what they typed
  *   max   the most characters to accept; anything typed beyond that is thrown away
  *
- * A 0 is stored after the last character, so buf needs room for max + 1.
+ * This function stores a 0 after the last character (the machine does not), so buf
+ * needs room for max + 1.
  * Returns the number of characters stored, not counting that 0. An empty line gives 0.
  * The Enter key itself is not stored.
  *
@@ -60,8 +71,6 @@ void mc_put_hex(unsigned value) MC_LIB(mc_put_hex);
  * The player can type \xNN to send any byte, including 00, so do not assume the
  * input is printable text or that strlen(buf) equals the return value. */
 unsigned mc_gets(char *buf, unsigned max) MC_LIB(mc_gets);
-
-unsigned mc_read(char *buf, unsigned max) MC_LIB(mc_read);
 
 /* Prints text with values put into it, like a small printf:
  *
@@ -220,7 +229,8 @@ int memcmp(const void *a, const void *b, size_t n) MC_LIB(memcmp);      /* 0 if 
 #define RS_OUT(face) MC_REG8(0x28 + (face))
 
 /* Terminal. To read a line: set CON_BUF and CON_LEN, write 1 to CON_CTL, and the
- * machine waits; when it carries on, CON_CNT says how many characters were stored. */
+ * machine waits; when it carries on, CON_CNT says how many bytes were stored. Just
+ * those bytes are written, so if you want a 0 at the end, store it yourself. */
 #define CON_TX  MC_REG8(0x30)       /* write a character to print it */
 #define CON_BUF MC_REG16(0x32)      /* address to store input at */
 #define CON_LEN MC_REG16(0x34)      /* the most characters to accept */
