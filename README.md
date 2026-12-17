@@ -28,8 +28,8 @@ Type `help` at the prompt.
 
 ## In the game
 
-- **Lock Computer** and **Plot Stake** blocks, **Debugger** and **Programmer** items, all in the
-  creative Redstone tab.
+- **Lock Computer** and **Plot Stake** blocks, **Debugger**, **Programmer** and **Disk** items, all in
+  the creative Redstone tab and all craftable (recipes in [docs/SERVER.md](docs/SERVER.md)).
 - Right-click the computer for its terminal. Type a line and press Enter; `\xNN` enters a raw byte.
   The Reboot button restarts the computer at any time, including while it is waiting for input.
 - Right-click it holding the debugger for a debugger on a private copy of the machine.
@@ -70,7 +70,8 @@ Type `help` at the prompt.
 - **Plot Stake**: plant one to claim the 24 by 24 blocks around it, bottom of the world to the
   top. In a plot only its owner and operators can break or place blocks, open containers or
   edit signs. Visitors can still walk in and use doors, buttons, levers and computers.
-  Explosions do not damage plots. Holding a stake shows nearby plot edges (yours green,
+  Explosions do not damage plots, and pistons, flowing water and lava, fire and dispensers
+  outside a plot cannot reach into it. Holding a stake shows nearby plot edges (yours green,
   others' orange) and, in white, what a stake planted where you stand would claim. Plots
   can't overlap; each player gets one unless an operator raises the limit; breaking your
   stake gives the plot up. A computer in your plot is yours to program.
@@ -88,6 +89,9 @@ Type `help` at the prompt.
   `open <pos> <players>` (opens a computer's terminal for players, e.g. from a command block),
   `plots list`, `plots remove <pos>`, `plots limit <count>`
   (needs the same permission as `/setblock`).
+
+To run a server for other people, see [docs/SERVER.md](docs/SERVER.md): what to install,
+recipes, plots and what they protect against, and the operator commands.
 
 ### Trying it without the mod
 
