@@ -114,42 +114,16 @@ public final class ComputerBlockEntity extends BlockEntity {
     private static final String SOURCE_ARCH = "msp430";
     public static final int MAX_SOURCE = 24_000, MAX_HINTS = 4_000, MAX_SECRET = 64;
 
-    /** A starting point for someone writing their first program. */
-    private static final String TEMPLATE = """
-            ; My lock. F5 assembles this and loads it into the computer.
-            ; In the debugger, "help asm" explains the instructions.
+    /** A starting point for someone writing their first program: a working lock, and the helpers most programs need. */
+    private static final String TEMPLATE = starter();
 
-                    .org  0x4400
-            start:  mov   #0x4400, sp
-            again:  mov   #ask, r15
-                    call  #puts
-                    mov   #0x2000, r15          ; where the answer is stored
-                    mov   #0x20, r14            ; the most characters to accept
-                    call  #gets
-                    cmp.b #'7', &0x2000         ; is the first character a 7?
-                    jnz   again
-                    mov.b #15, &RS_OUT_BACK     ; yes: signal on, out of the back
-                    bis   #0x10, sr             ; and stop
-
-            ; print the text r15 points at
-            puts:   mov.b @r15+, r14
-                    tst.b r14
-                    jz    pdone
-                    mov.b r14, &CON_TX
-                    jmp   puts
-            pdone:  ret
-
-            ; wait for a line: r15 = where to put it, r14 = most characters
-            gets:   mov   r15, &CON_BUF
-                    mov   r14, &CON_LEN
-                    mov.b #1, &CON_CTL
-                    ret
-
-            ask:    .asciz "What is the magic number?\\n"
-
-                    .org  0xfffe
-                    .word start
-            """;
+    private static String starter() {
+        try (var in = Machine.class.getResourceAsStream("/minecorruption/starter.s")) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (java.io.IOException | NullPointerException e) {
+            throw new IllegalStateException("the starter program is missing from the mod", e);
+        }
+    }
 
     /** Records who placed the block. Only they, or an operator, may reprogram it or read its source. */
     public void claim(UUID player) {

@@ -242,6 +242,44 @@ class DeviceAndLevelTest {
         assertTrue(d.exec("in").contains("Signal locked."));
     }
 
+    static String starter() {
+        try (InputStream s = DeviceAndLevelTest.class.getResourceAsStream("/minecorruption/starter.s")) {
+            return new String(s.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    @Test void theStarterProgramWorksAsItComes() {
+        Machine m = new Machine(ARCH, ARCH.assemble(starter()));
+        StringBuilder text = listen(m);
+        m.run(BIG);
+        type(m, "opens");
+        type(m, "ope");
+        type(m, "");
+        assertEquals(0, m.redstone().output(RedstonePort.BACK));
+        type(m, "open");
+        assertEquals(15, m.redstone().output(RedstonePort.BACK));
+        assertEquals("Password?\nWrong.\nPassword?\nWrong.\nPassword?\nWrong.\nPassword?\nCorrect.\n", text.toString());
+        assertEquals(Machine.State.HALTED, m.state());
+    }
+
+    /** The change the starter's own comment describes: check against the Password page instead. */
+    @Test void theStarterProgramsPasswordHelperAsksTheSecurityModule() {
+        String swapped = starter().replace("        mov   #word, r14\n        call  #streq\n", "        call  #checkpw\n");
+        assertNotEquals(starter(), swapped);
+        Machine m = new Machine(ARCH, ARCH.assemble(swapped));
+        m.run(BIG);
+        type(m, "open");                               // no password set: nothing matches
+        assertEquals(0, m.redstone().output(RedstonePort.BACK));
+        m.hsm().setSecret("lapis".getBytes(StandardCharsets.ISO_8859_1));
+        type(m, "open");
+        type(m, "lapi");
+        assertEquals(0, m.redstone().output(RedstonePort.BACK));
+        type(m, "lapis");
+        assertEquals(15, m.redstone().output(RedstonePort.BACK));
+    }
+
     @Test void stationVaultOpensBothSidesForTheModulePassword() {
         Machine m = withHints("station_vault");
         m.hsm().setSecret("amethyst".getBytes(StandardCharsets.ISO_8859_1));
