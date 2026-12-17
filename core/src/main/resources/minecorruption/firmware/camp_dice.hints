@@ -1,0 +1,9 @@
+Every time it asks, the number is different, and the copy in the debugger
+rolls different numbers from the real lock. So there is no answer to copy:
+you need the rule. Read what happens between the two calls:   dis again 20
+---
+The challenge is kept in r10. After you answer, the program builds the
+number it expects in r14, out of r10. Look at the "add" instructions.
+---
+It wants three times the challenge, in hex. Numbers wrap round past ffff:
+calc (0xNNNN * 3) & 0xffff

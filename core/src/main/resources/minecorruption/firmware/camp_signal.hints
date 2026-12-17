@@ -1,0 +1,10 @@
+A redstone signal has a strength from 0 to 15, and this lock wants one
+exact strength on its left side. The number is in the code:   dis loop 4
+---
+Redstone dust loses 1 strength for every block it travels. A lever gives
+the dust beside it full strength, 15. So each lever along the line arrives
+at the computer with a different strength.
+---
+Count the dust between a lever and the computer: the first dust has 15,
+the next 14, and so on. Find the lever whose signal arrives as the number
+the lock wants, and switch on only that one.

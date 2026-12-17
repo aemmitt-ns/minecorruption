@@ -1,0 +1,8 @@
+This lock compares what you type with a password it keeps in memory.
+Stop it where it does the comparing:   b check   then   in anything
+---
+Step once (F7). The first instruction of check puts an address in r14:
+where the password lives. Look there:   read r14
+---
+The text column on the right of that dump is the password. Type it at
+the real lock.

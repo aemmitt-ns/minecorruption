@@ -1,0 +1,10 @@
+There is no password in this program to find. Read what it does with
+your answer instead:   dis count 12
+---
+It adds up the number value of every character you typed, and counts
+them. Then it checks two things: the count, and the total. Find both
+numbers in the "cmp" instructions after judge.
+---
+Any five characters with the right total work. Letters are numbers:
+calc 'a'   shows one. Pick four letters, add them, and work out what the
+fifth has to be.

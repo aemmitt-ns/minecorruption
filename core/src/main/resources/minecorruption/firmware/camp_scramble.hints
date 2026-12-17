@@ -1,0 +1,10 @@
+Reading memory will not work this time:   read secret   shows nonsense.
+The password is stored scrambled. But the lock has to unscramble each
+letter to compare it. Stop it there:   b check   then   in hello
+---
+Step through the loop and watch r13. Right after the "xor" instruction it
+holds one real letter, as a number.   calc   shows a number as text.
+---
+The loop gives up at your first wrong letter, so you learn one letter per
+try. Or do them all by hand: each stored byte xor the number in the xor
+instruction. A byte that comes out as 0 is the end.

@@ -1,0 +1,6 @@
+There is no password in this program. It hands your attempt to a separate
+security module and only hears back yes or no; the copy you are debugging
+was never given the module's secret.
+---
+The password is seven letters. Each of the seven locks in the hall hides
+one letter behind its door. Open them all and read the letters in order.

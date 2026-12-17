@@ -1,0 +1,60 @@
+; camp_memory.s -- campaign lock 1. The password is stored as plain text, so the
+; debugger can simply read it. Success switches on the right side.
+
+        .equ  BUF, 0x2000
+
+        .org  0x4400
+start:  mov   #0x4400, sp
+        mov   #banner, r15
+        call  #puts
+again:  mov   #ask, r15
+        call  #puts
+        mov   #BUF, r15
+        mov   #0x20, r14
+        call  #gets
+        mov   #BUF, r15
+        call  #check
+        tst   r15
+        jz    no
+        mov.b #15, &RS_OUT_RIGHT
+        mov   #yes, r15
+        call  #puts
+        bis   #0x10, sr
+no:     mov   #nope, r15
+        call  #puts
+        jmp   again
+
+; r15 -> what was typed. Returns r15 = 1 if it is the password, else 0.
+check:  mov   #secret, r14
+next:   mov.b @r15+, r13
+        cmp.b @r14+, r13
+        jnz   bad
+        tst.b r13
+        jnz   next
+        mov   #1, r15
+        ret
+bad:    clr   r15
+        ret
+
+; print the text r15 points at
+puts:   mov.b @r15+, r14
+        tst.b r14
+        jz    pdone
+        mov.b r14, &CON_TX
+        jmp   puts
+pdone:  ret
+
+; wait for a line: r15 = where to put it, r14 = most characters
+gets:   mov   r15, &CON_BUF
+        mov   r14, &CON_LEN
+        mov.b #1, &CON_CTL
+        ret
+
+banner: .asciz "LOCK 1: MEMORY\n"
+ask:    .asciz "Password?\n"
+nope:   .asciz "Wrong.\n"
+yes:    .asciz "Correct.\n"
+secret: .asciz "cobblestone"
+
+        .org  0xfffe
+        .word start

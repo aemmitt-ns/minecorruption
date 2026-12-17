@@ -1,0 +1,10 @@
+This lock never asks you to type. It watches the redstone signal on its
+left side, where the button is. Read the loop:   dis loop 20
+---
+r10 goes up by one each time the signal turns on. When nothing has been
+pressed for a while, it compares r10 with a number. That number is how
+many presses it wants.
+---
+In this copy you can press the button yourself:   rsin left f   then
+s 20   then   rsin left 0   and so on. Or just read the "cmp" before
+wrong and go and press the real button that many times.

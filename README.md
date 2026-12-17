@@ -116,6 +116,33 @@ the real ones itself; items stay vanilla items underneath but carry their real n
 | `quiz`     | a times-table lock, written in C: what compiled code looks like          |
 | `vault`    | a lock done properly: security module plus memory protection; the password is hidden in the world |
 
+### The campaign: the vault wing
+
+Stand on flat ground facing south and run `/function minecorruption:campaign`. It builds a
+long hall with computers in its walls. Seven locks each hide one letter of the vault's
+password behind an iron door, and the vault is in the end wall.
+
+| Lock           | Firmware        | What it teaches                                            |
+|----------------|-----------------|------------------------------------------------------------|
+| 1 Memory       | `camp_memory`   | a password stored as plain text, read with the debugger    |
+| 2 Scramble     | `camp_scramble` | a password that is only unscrambled as it is compared      |
+| 3 Sum          | `camp_sum`      | no password at all: any five characters with the right total |
+| 4 Count        | `camp_count`    | a button: press it the right number of times, then wait    |
+| 5 Dice         | `camp_dice`     | a random challenge and a rule for the answer               |
+| 6 Sequence     | `camp_sequence` | two levers that must be moved in the right order           |
+| 7 Signal       | `camp_signal`   | a row of levers; only one delivers the exact strength wanted |
+| The vault      | `camp_vault`    | the security module: the password is the seven letters     |
+
+Every lock has hints (`hint` in the debugger).
+
+**Slots A, B and C** are three more computers in the hall, each with its own door and nook,
+running a placeholder. They are for levels of your own: flash one with
+`/minecorruption flash <pos> <name>` or write it there with the Programmer. A level opens
+the door beside its computer by switching on its **right** side (`RS_OUT_RIGHT`, or
+`mc_redstone(MC_RIGHT, 15)` in C).
+
+The building comes from `tools/gen_campaign.py`.
+
 ### Demo level: the relay station
 
 Stand on flat ground facing south and run `/function minecorruption:station`. It builds a

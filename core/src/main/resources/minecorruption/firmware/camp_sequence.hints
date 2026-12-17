@@ -1,0 +1,9 @@
+No typing here either. The program reads two redstone inputs, left and
+top, and moves through three stages. Read it:   dis step0 16
+---
+Each stage waits for one lever to change, and sends you back to the start
+if the other one moves first. Work out, stage by stage, which lever it is
+waiting for and whether it wants it on or off.
+---
+You can rehearse in this copy:   rsin left f   then   c   and watch which
+stage the program is stuck in. Then do the same moves on the real levers.

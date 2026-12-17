@@ -1,0 +1,59 @@
+; camp_vault.s -- the campaign's last lock. No password is stored here: the
+; security module holds it. Its letters are behind the seven doors, in order.
+
+        .equ  BUF, 0x2000
+
+        .org  0x4400
+start:  mov   #0x4400, sp
+        clr   r4
+prot:   mov.b r4, &MPU_PAGE         ; every page: data only
+        mov.b #1, &MPU_PERM
+        inc   r4
+        cmp   #0x100, r4
+        jnz   prot
+        mov.b #0x44, &MPU_PAGE      ; except the pages this program is in: code only
+        mov.b #2, &MPU_PERM
+        mov.b #0x45, &MPU_PAGE
+        mov.b #2, &MPU_PERM
+        mov.b #3, &MPU_CTL          ; enforce, and lock the settings
+
+        mov   #banner, r15
+        call  #puts
+again:  mov   #ask, r15
+        call  #puts
+        mov   #BUF, r15
+        mov   #0x20, r14
+        call  #gets
+        mov   #BUF, &HSM_BUF
+        mov.b #3, &HSM_FACE         ; the right side
+        mov.b #2, &HSM_CTL          ; check, and switch that side on if right
+        tst.b &HSM_STATUS
+        jz    no
+        mov   #yes, r15
+        call  #puts
+        bis   #0x10, sr
+no:     mov   #nope, r15
+        call  #puts
+        jmp   again
+
+; print the text r15 points at
+puts:   mov.b @r15+, r14
+        tst.b r14
+        jz    pdone
+        mov.b r14, &CON_TX
+        jmp   puts
+pdone:  ret
+
+; wait for a line: r15 = where to put it, r14 = most characters
+gets:   mov   r15, &CON_BUF
+        mov   r14, &CON_LEN
+        mov.b #1, &CON_CTL
+        ret
+
+banner: .asciz "THE VAULT\n"
+ask:    .asciz "Password?\n"
+nope:   .asciz "Access denied.\n"
+yes:    .asciz "Access granted.\n"
+
+        .org  0xfffe
+        .word start
