@@ -50,6 +50,28 @@ public class TerminalClientTest implements FabricClientGameTest {
         // a client with the mod must see the real block and items, not the stand-ins shown to clients without it
         String seen = ctx.computeOnClient(c -> c.level.getBlockState(COMPUTER).toString());
         check(seen.contains("minecorruption:computer"), "this client has the mod and should see the real computer, saw " + seen);
+        // ...and go on seeing it when the server sends the block again, as it does when something is built beside it
+        for (int round = 0; round < 6; round++) {
+            boolean together = round % 2 == 1;      // alone, or along with a neighbour as one combined update
+            server.runOnServer(s -> {
+                if (!together) {
+                    s.getPlayerList().broadcastAll(new net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket(COMPUTER, s.overworld().getBlockState(COMPUTER)));
+                    return;
+                }
+                var section = net.minecraft.core.SectionPos.of(COMPUTER);
+                var changed = new it.unimi.dsi.fastutil.shorts.ShortOpenHashSet();
+                changed.add(net.minecraft.core.SectionPos.sectionRelativePos(COMPUTER));
+                changed.add(net.minecraft.core.SectionPos.sectionRelativePos(COMPUTER.above(3)));
+                var chunk = s.overworld().getChunkAt(COMPUTER);
+                s.getPlayerList().broadcastAll(new net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket(
+                        section, changed, chunk.getSection(chunk.getSectionIndex(COMPUTER.getY()))));
+            });
+            for (int tick = 0; tick < 4; tick++) {
+                ctx.waitTicks(1);
+                String again = ctx.computeOnClient(c -> c.level.getBlockState(COMPUTER).toString());
+                check(again.contains("minecorruption:computer"), "a re-sent computer must not turn into its stand-in, even briefly: round " + round + " tick " + tick + " saw " + again);
+            }
+        }
         check(look(server, COMPUTER).equals("prompt/false"), "a waiting computer should show its prompt, unlit: " + look(server, COMPUTER));
         ctx.takeScreenshot("1-world-locked");
 

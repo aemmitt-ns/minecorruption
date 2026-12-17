@@ -29,8 +29,9 @@ public final class PlotStakeBlock extends Block implements PolymerBlock, Polymer
         super(properties);
     }
 
-    /** What a client without the mod is shown: an upright end rod, the nearest vanilla thing to a post. */
+    /** What a client without the mod is shown: an upright end rod, the nearest vanilla thing to a post. One with the mod gets the real block. */
     @Override public BlockState getPolymerBlockState(BlockState state, PacketContext context) {
+        if (ModClients.hasMod(context)) return state;
         return Blocks.END_ROD.defaultBlockState();
     }
 

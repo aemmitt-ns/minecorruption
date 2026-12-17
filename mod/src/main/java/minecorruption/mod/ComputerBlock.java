@@ -59,11 +59,12 @@ public final class ComputerBlock extends Block implements EntityBlock, PolymerBl
     }
 
     /**
-     * A client that has the mod turns the stand-in back into the real block (PolymerClientDecoded).
-     * What a client without the mod is shown: a blast furnace facing the same way, lit while the
-     * computer is emitting a signal. It is the same hardness and, like a computer, something you click.
+     * A client that has the mod is sent the real block, untouched. What a client without the mod
+     * is shown: a blast furnace facing the same way, lit while the computer is emitting a signal.
+     * It is the same hardness and, like a computer, something you click.
      */
     @Override public BlockState getPolymerBlockState(BlockState state, PacketContext context) {
+        if (ModClients.hasMod(context)) return state;
         return Blocks.BLAST_FURNACE.defaultBlockState().setValue(AbstractFurnaceBlock.FACING, state.getValue(FACING))
                 .setValue(AbstractFurnaceBlock.LIT, state.getValue(POWERED));
     }
