@@ -36,7 +36,8 @@ Type `help` at the prompt.
   redstone and the stack (with return addresses named), and whatever changed on the last
   step highlighted. F4 steps backwards; `watch` stops the program when a register or memory
   word changes. F5 runs, F7
-  steps, F8 steps over a call, F9 runs to the end of the routine, Enter alone repeats the
+  steps, F8 steps over a call, F9 runs to the end of the routine (there is also a row of
+  buttons along the bottom for these), Enter alone repeats the
   last command, and clicking a line of code toggles a breakpoint. The mouse wheel scrolls
   whichever pane it is over: code, memory, the stack or the console. On a small window it is a
   plain terminal with the same commands (`help` lists them). `help asm` is a short guide to
@@ -69,6 +70,7 @@ Type `help` at the prompt.
   cross if the program crashed, and a red light on the front (and a soft glow) is on while any
   face emits a signal. It clicks when the signal changes, whatever that signal is wired to.
 - `/minecorruption list`, `flash <pos> <firmware>`, `secret <pos> <password>`, `reboot <pos>`,
+  `open <pos> <players>` (opens a computer's terminal for players, e.g. from a command block),
   `plots list`, `plots remove <pos>`, `plots limit <count>`
   (needs the same permission as `/setblock`).
 
@@ -90,9 +92,16 @@ The text is in the game's normal font, padded by the server to exact pixel width
 columns line up; a resource pack that changes the font's character widths would upset that. [Polymer](https://polymer.pb4.eu) (LGPL-3.0, bundled
 in the mod jar) does the disguising.
 
-`./gradlew :mod:runClientGameTest -PnoMod` runs a play-through with a client that tells the
-server it has no mod. That client still has the mod's code loaded, so it does not prove a
-truly unmodified client can connect; that has not been tried yet.
+Two checks cover this:
+
+- `tools/try-unmodified-client.sh` starts a dedicated server with the mod and joins it from
+  a client with no mods at all (the `plainclient` project), then drives a lock through the
+  server's remote console. This is the proof that such a client can connect and stay connected.
+- `./gradlew :mod:runClientGameTest -PnoMod` clicks through the dialogs and takes screenshots,
+  using a client that only tells the server it has no mod.
+
+A client that does have the mod is sent the same stand-ins and turns the blocks back into
+the real ones itself; items stay vanilla items underneath but carry their real name and model.
 
 ### Levels included
 

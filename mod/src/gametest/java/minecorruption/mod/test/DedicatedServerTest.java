@@ -40,6 +40,8 @@ public class DedicatedServerTest implements FabricClientGameTest {
             ctx.waitTicks(40);
             connection.waitForChunksRender();
 
+            String seen = ctx.computeOnClient(c -> c.level.getBlockState(COMPUTER).toString());
+            check(seen.contains("minecorruption:computer"), "a client with the mod should see the real computer over the network too, saw " + seen);
             input.lookAt(COMPUTER);
             ctx.waitTicks(2);
             input.pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);

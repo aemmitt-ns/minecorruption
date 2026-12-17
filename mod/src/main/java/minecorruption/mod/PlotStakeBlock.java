@@ -1,6 +1,7 @@
 package minecorruption.mod;
 
 import eu.pb4.polymer.core.api.block.PolymerBlock;
+import eu.pb4.polymer.core.api.utils.PolymerClientDecoded;
 import net.fabricmc.fabric.api.networking.v1.context.PacketContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -21,7 +22,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * Planting a stake claims the plot around it for whoever planted it; removing the
  * stake gives the plot up. Inside a plot only its owner and operators can change blocks.
  */
-public final class PlotStakeBlock extends Block implements PolymerBlock {
+public final class PlotStakeBlock extends Block implements PolymerBlock, PolymerClientDecoded {
     private static final VoxelShape SHAPE = Block.box(5, 0, 5, 11, 16, 11);
 
     public PlotStakeBlock(Properties properties) {

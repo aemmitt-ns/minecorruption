@@ -1,6 +1,7 @@
 package minecorruption.mod;
 
 import eu.pb4.polymer.core.api.block.PolymerBlock;
+import eu.pb4.polymer.core.api.utils.PolymerClientDecoded;
 import java.util.Locale;
 import net.fabricmc.fabric.api.networking.v1.context.PacketContext;
 import net.minecraft.core.BlockPos;
@@ -35,7 +36,7 @@ import net.minecraft.world.phys.BlockHitResult;
  * or holding a programmer (if it is yours) to write its program.
  * Every face both reads and emits redstone, under the firmware's control.
  */
-public final class ComputerBlock extends Block implements EntityBlock, PolymerBlock {
+public final class ComputerBlock extends Block implements EntityBlock, PolymerBlock, PolymerClientDecoded {
     /** The way the screen faces. */
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
 
@@ -58,6 +59,7 @@ public final class ComputerBlock extends Block implements EntityBlock, PolymerBl
     }
 
     /**
+     * A client that has the mod turns the stand-in back into the real block (PolymerClientDecoded).
      * What a client without the mod is shown: a blast furnace facing the same way, lit while the
      * computer is emitting a signal. It is the same hardness and, like a computer, something you click.
      */

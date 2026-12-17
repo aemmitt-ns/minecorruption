@@ -47,6 +47,9 @@ public class TerminalClientTest implements FabricClientGameTest {
         ctx.waitTicks(40);
         world.getConnection().waitForChunksRender();
         check(signal(server) == 0, "the signal should start off");
+        // a client with the mod must see the real block and items, not the stand-ins shown to clients without it
+        String seen = ctx.computeOnClient(c -> c.level.getBlockState(COMPUTER).toString());
+        check(seen.contains("minecorruption:computer"), "this client has the mod and should see the real computer, saw " + seen);
         check(look(server, COMPUTER).equals("prompt/false"), "a waiting computer should show its prompt, unlit: " + look(server, COMPUTER));
         ctx.takeScreenshot("1-world-locked");
 
@@ -77,6 +80,10 @@ public class TerminalClientTest implements FabricClientGameTest {
         check(signal(server) == 0, "reboot should close the door");
         server.runCommand("item replace entity @p weapon.mainhand with minecorruption:debugger");
         ctx.waitTicks(5);
+        // Items always travel as a vanilla stand-in; what makes one look right is the name and model it carries.
+        String held = ctx.computeOnClient(c -> c.player.getMainHandItem().getHoverName().getString() + " / model "
+                + c.player.getMainHandItem().get(net.minecraft.core.component.DataComponents.ITEM_MODEL));
+        check(held.startsWith("Debugger") && held.contains("minecorruption:debugger"), "the debugger should be named and use its own model, saw " + held);
         input.lookAt(COMPUTER);
         ctx.waitTicks(2);
         input.pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
@@ -100,6 +107,20 @@ public class TerminalClientTest implements FabricClientGameTest {
         ctx.waitTicks(10);
         check(ctx.computeOnClient(c -> ((TerminalScreen) c.gui.screen()).view().stack().get(0).name().startsWith("main+")),
                 "the top of the stack inside check should be named as a return address into main");
+
+        // the buttons along the bottom do the same as the keys
+        int gui0 = ctx.computeOnClient(c -> c.getWindow().getGuiScale());
+        int before = pc(ctx);
+        int[] back = ctx.computeOnClient(c -> ((TerminalScreen) c.gui.screen()).buttonPosition("Back"));
+        input.setCursorPos(back[0] * gui0, back[1] * gui0);
+        input.pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        ctx.waitTicks(10);
+        check(pc(ctx) != before, String.format("the Back button should undo a step (pc still %04x)", pc(ctx)));
+        int[] step = ctx.computeOnClient(c -> ((TerminalScreen) c.gui.screen()).buttonPosition("Step"));
+        input.setCursorPos(step[0] * gui0, step[1] * gui0);
+        input.pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        ctx.waitTicks(10);
+        check(pc(ctx) == before, String.format("the Step button should step forward again to %04x, at %04x", before, pc(ctx)));
 
         // click a line of code to put a breakpoint on it
         int row = ctx.computeOnClient(c -> {

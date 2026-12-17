@@ -6,6 +6,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.commands.arguments.StringArgument;
@@ -17,7 +18,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * /minecorruption list | flash &lt;pos&gt; &lt;firmware&gt; | secret &lt;pos&gt; &lt;password&gt; | reboot &lt;pos&gt;.
+ * /minecorruption list | flash &lt;pos&gt; &lt;firmware&gt; | secret &lt;pos&gt; &lt;password&gt; | reboot &lt;pos&gt;
+ * | open &lt;pos&gt; &lt;players&gt; | plots ...
  * For whoever builds the map: needs the same permission level as /setblock.
  */
 final class ModCommands {
@@ -117,6 +119,15 @@ final class ModCommands {
                             context.getSource().sendSuccess(() -> Component.literal("Each player may now hold " + count + " plot(s)."), true);
                             return 1;
                         }))))
+                .then(Commands.literal("open")
+                        .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                .then(Commands.argument("players", EntityArgument.players()).executes(context -> {
+                                    ComputerBlockEntity computer = computerAt(context);
+                                    if (computer == null) return 0;
+                                    java.util.Collection<ServerPlayer> players = EntityArgument.getPlayers(context, "players");
+                                    for (ServerPlayer player : players) computer.openTerminal(player);
+                                    return players.size();
+                                }))))
                 .then(Commands.literal("reboot")
                         .then(Commands.argument("pos", BlockPosArgument.blockPos()).executes(context -> {
                             ComputerBlockEntity computer = computerAt(context);

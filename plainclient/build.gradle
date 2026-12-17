@@ -1,0 +1,20 @@
+// A Minecraft client with no mods at all: Fabric Loader (so that Loom can launch it) and
+// nothing else. It behaves on the network exactly like an unmodified client, and is used
+// by tools/try-unmodified-client.sh to check that such a client can join a modded server.
+plugins {
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+}
+
+loom {
+    runs {
+        client {
+            // join the test server as soon as the game has started
+            programArgs "--quickPlayMultiplayer", "localhost:${project.findProperty('testServerPort') ?: '25566'}"
+        }
+    }
+}

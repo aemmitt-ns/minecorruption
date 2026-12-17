@@ -5,4 +5,5 @@ build/
 *.iml
 .DS_Store
 run/
+run-server/
 msp430-gcc/

@@ -12,3 +12,4 @@ pluginManagement {
 rootProject.name = 'minecorruption'
 include 'core'   // the machine: plain Java, no Minecraft
 include 'mod'    // the Fabric mod
+include 'plainclient'   // a client with no mods, for testing that one can join

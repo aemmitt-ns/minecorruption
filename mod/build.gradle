@@ -35,6 +35,11 @@ repositories {
     }
 }
 
+// The standalone test server keeps its world and settings apart from the development client's.
+loom.runs.configureEach {
+    if (it.name == 'server') it.runDir 'run-server'
+}
+
 // `-PnoMod` makes the test client pretend not to have the mod, to check what such a player gets
 if (project.hasProperty('noMod')) {
     loom.runs.configureEach { vmArg '-Dminecorruption.noClient=true' }

@@ -65,6 +65,18 @@ public final class TerminalScreen extends GridScreen {
         return panes();
     }
 
+    /** Screen position (in GUI units) of the middle of one of the bottom buttons, for tests that click on it. */
+    public int[] buttonPosition(String label) {
+        float scale = scale();
+        for (int i = 0; i < BUTTONS.length; i++) {
+            if (BUTTONS[i][0].equals(label)) {
+                return new int[] {(int) ((left() + PAD + (buttonColumn(i) + buttonWidth() / 2) * CELL_W) * scale),
+                        (int) ((top() + TITLE_H + PAD + (rows() - 1) * CELL_H + CELL_H / 2) * scale)};
+            }
+        }
+        throw new IllegalArgumentException("no button " + label);
+    }
+
     /** Screen position (in GUI units) of the middle of a visible code row, for tests that click on it. */
     public int[] codeRowPosition(int row) {
         float scale = scale();
@@ -134,13 +146,14 @@ public final class TerminalScreen extends GridScreen {
 
         // the last row is the input line; the rows above it show the end of the output
         List<String> lines = lines();
-        int textRows = rows - consoleTop - 1;
+        int textRows = rows - consoleTop - 1 - buttonRows();
         int end = Math.max(0, lines.size() - scroll);
         int start = Math.max(0, end - textRows);
         int y = gy + consoleTop * CELL_H;
         for (int i = start; i < end; i++, y += CELL_H) row(g, lines.get(i), gx, y, TEXT);
 
-        int inputY = gy + (rows - 1) * CELL_H;
+        if (debugger) drawButtons(g, gx, gy + (rows - 1) * CELL_H);
+        int inputY = gy + (rows - 1 - buttonRows()) * CELL_H;
         String prompt = "> " + input;
         int shown = Math.max(0, prompt.length() - (cols - 1));       // keep the cursor in view
         row(g, prompt.substring(shown), gx, inputY, INPUT);
@@ -313,6 +326,62 @@ public final class TerminalScreen extends GridScreen {
         return true;
     }
 
+    // ---- the row of buttons along the bottom of the debugger ---------------------------
+
+    /** Label, then the command it sends ("" for the one that only changes this screen). */
+    private static final String[][] BUTTONS = {
+            {"Step", "s"}, {"Over", "n"}, {"Out", "f"}, {"Back", "back"}, {"Run", "c"}, {"Reset", "r"}, {"Hint", "hint"}, {"Panes", ""}};
+    private int mouseX = -1, mouseY = -1;        // in the window's own units, for highlighting what is under the pointer
+
+    private int buttonRows() {
+        return debugger ? 2 : 0;        // the buttons, and a blank row above them
+    }
+
+    private static final int BUTTON_GAP = 2;
+
+    /** Buttons are all the same width and together span the window. */
+    private int buttonWidth() {
+        return (cols() - (BUTTONS.length - 1) * BUTTON_GAP) / BUTTONS.length;
+    }
+
+    /** Column where a button starts. Columns left over after dividing evenly are shared out as extra gap. */
+    private int buttonColumn(int index) {
+        int spare = cols() - BUTTONS.length * buttonWidth() - (BUTTONS.length - 1) * BUTTON_GAP;
+        return index * (buttonWidth() + BUTTON_GAP) + spare * index / (BUTTONS.length - 1);
+    }
+
+    /** The button at a point in grid pixels (relative to the grid's top-left), or -1. */
+    private int buttonAt(int x, int y) {
+        if (!debugger || Math.floorDiv(y, CELL_H) != rows() - 1 || x < 0) return -1;
+        int col = x / CELL_W;
+        for (int i = 0; i < BUTTONS.length; i++) {
+            if (col >= buttonColumn(i) && col < buttonColumn(i) + buttonWidth()) return i;
+        }
+        return -1;
+    }
+
+    private void drawButtons(GuiGraphicsExtractor g, int gx, int y) {
+        int over = buttonAt(mouseX, mouseY), width = buttonWidth();
+        for (int i = 0; i < BUTTONS.length; i++) {
+            int x = gx + buttonColumn(i) * CELL_W, w = width * CELL_W;
+            String label = clip(BUTTONS[i][0], width);
+            g.fill(x, y - 1, x + w, y + CELL_H, i == over ? BORDER : CURRENT_LINE);
+            g.outline(x, y - 1, w, CELL_H + 1, BORDER);
+            row(g, label, x + (width - label.length()) * CELL_W / 2, y, i == over ? INPUT : TEXT);     // centred
+        }
+    }
+
+    private void pressButton(int index) {
+        if (BUTTONS[index][1].isEmpty()) panesHidden = !panesHidden;
+        else command(BUTTONS[index][1]);
+    }
+
+    @Override public void mouseMoved(double x, double y) {
+        float scale = scale();
+        mouseX = (int) (x / scale) - left() - PAD;
+        mouseY = (int) (y / scale) - top() - TITLE_H - PAD;
+    }
+
     /** Sends a debugger command as if it had been typed. */
     private void command(String line) {
         if (!debugger) return;
@@ -321,8 +390,16 @@ public final class TerminalScreen extends GridScreen {
         ClientPlayNetworking.send(new Net.Input(pos, true, line));
     }
 
-    /** Clicking a line of code sets or clears a breakpoint on it. */
+    /** Clicking a button presses it; clicking a line of code sets or clears a breakpoint on it. */
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (debugger && event.isLeftMouse()) {
+            float scale = scale();
+            int button = buttonAt((int) (event.x() / scale) - left() - PAD, (int) (event.y() / scale) - top() - TITLE_H - PAD);
+            if (button >= 0) {
+                pressButton(button);
+                return true;
+            }
+        }
         if (panes() && event.isLeftMouse()) {
             float scale = scale();
             int x = (int) (event.x() / scale) - left() - PAD, y = (int) (event.y() / scale) - top() - TITLE_H - PAD;
@@ -370,7 +447,7 @@ public final class TerminalScreen extends GridScreen {
     /** Rows of console output on screen: everything under the panes, less the input line. */
     private int consoleRows() {
         int taken = panes() ? 1 + codeRows() + 1 + 1 + memoryRows() + 1 : 0;
-        return rows() - taken - 1;
+        return rows() - taken - 1 - buttonRows();
     }
 
     private void scrollBy(int lines) {
