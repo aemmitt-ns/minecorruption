@@ -22,6 +22,30 @@ The computer looks like a blast furnace to them, a disk like a music disc, and t
 terminal and debugger are plain dialog windows. They cannot write programs: the in-game
 editor needs the mod.
 
+### The wire look, for players without the mod
+
+Players with the mod see redstone dust drawn as red wire. To give everyone else the same
+look, offer them the resource pack that the build makes alongside the mod:
+
+    ./gradlew :mod:resourcePack
+
+writes `mod/build/libs/minecorruption-resource-pack.zip` and prints its SHA-1. Put the
+zip somewhere players can download it directly (a file on your own web space, or an asset
+on a GitHub release: the address must return the zip itself, not a page about it), then
+in `server.properties`:
+
+    resource-pack=https://example.com/minecorruption-resource-pack.zip
+    resource-pack-sha1=<the SHA-1 the build printed>
+    require-resource-pack=false
+
+Each player is asked once whether to accept it. With `require-resource-pack=true` a
+player who declines cannot join, so leave it `false` unless you mean that. Rebuild and
+update both lines whenever the pack changes; the SHA-1 is how clients know to fetch it
+again. Players who have the mod already have these textures and lose nothing by accepting.
+
+The pack only restyles redstone dust. It does not make the computer or the other items
+look like the mod's own: without the mod those stay the furnace, compass, clock and so on.
+
 ## Settings worth a look
 
 In `server.properties`:

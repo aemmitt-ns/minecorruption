@@ -95,6 +95,14 @@ public class FacesTest implements FabricClientGameTest {
             server.runCommand("tp @p 0.5 205 -3.5 0 0");
             ctx.waitTicks(10);
 
+            // the resource pack built for players without the mod is one this version of the game accepts
+            String pack = ctx.computeOnClient(c -> {
+                c.getResourcePackRepository().reload();
+                var found = c.getResourcePackRepository().getPack("file/minecorruption-resource-pack.zip");
+                return found == null ? "missing; the game sees " + c.getResourcePackRepository().getAvailableIds() : found.getCompatibility().name();
+            });
+            check(pack.equals("COMPATIBLE"), "the resource pack should be offered and compatible: " + pack);
+
             // a signal arriving at one face is read on that face alone
             set(server, COMPUTER.below(), "minecraft:redstone_block");
             ctx.waitTicks(6);

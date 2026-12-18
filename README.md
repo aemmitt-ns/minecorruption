@@ -13,7 +13,8 @@ Fabric mod for Minecraft 26.4 built on it.
     export JAVA_HOME=/opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home
 
     ./gradlew :core:test                 # emulator unit tests
-    ./gradlew :mod:build                 # mod jar -> mod/build/libs/
+    ./gradlew :mod:build                 # mod jar -> mod/build/libs/, and beside it a resource pack
+                                         # that gives players without the mod the red-wire redstone
     ./gradlew :mod:runClient             # play with the mod in a development client
     ./gradlew :mod:runClientGameTest     # automated play-throughs (single-player, then a dedicated server);
                                          # add -PnoMod for the play-through of a client without the mod;

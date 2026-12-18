@@ -79,6 +79,34 @@ processResources {
     }
 }
 
+// A resource pack for players who do not have the mod: the same redstone-as-wire textures the
+// mod gives its own players. A server offers it with resource-pack= in server.properties
+// (see docs/SERVER.md). `./gradlew :mod:resourcePack` writes it to mod/build/libs/.
+tasks.register('resourcePack', Zip) {
+    archiveFileName = 'minecorruption-resource-pack.zip'
+    destinationDirectory = layout.buildDirectory.dir('libs')
+    from('src/resourcepack')
+    from('src/main/resources') {
+        include 'assets/minecraft/**'
+    }
+    // the same bytes every time, so the pack's SHA-1 only changes when its contents do
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    doLast {
+        def sha1 = java.security.MessageDigest.getInstance('SHA-1').digest(archiveFile.get().asFile.bytes).encodeHex().toString()
+        println "resource pack: ${archiveFile.get().asFile}"
+        println "resource-pack-sha1=${sha1}"
+    }
+}
+build.dependsOn resourcePack
+
+// the play-throughs check that the game accepts the pack
+tasks.register('resourcePackForTests', Copy) {
+    from(tasks.named('resourcePack'))
+    into layout.buildDirectory.dir('run/clientGameTest/resourcepacks')
+}
+tasks.matching { it.name == 'runClientGameTest' }.configureEach { dependsOn 'resourcePackForTests' }
+
 tasks.withType(JavaCompile).configureEach {
     it.options.release = 25
     it.options.encoding = 'UTF-8'
