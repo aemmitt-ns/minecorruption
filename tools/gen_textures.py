@@ -235,20 +235,48 @@ cap_sides = {face: {"uv": [4, 0, 12, 2], "texture": "#post"} for face in ("north
 }, indent=2) + "\n")
 (ASSETS / "blockstates/plot_stake.json").write_text(json.dumps({"variants": {"": {"model": "minecorruption:block/plot_stake"}}}, indent=2) + "\n")
 (ASSETS / "items/plot_stake.json").write_text(json.dumps({"model": {"type": "minecraft:model", "model": "minecorruption:block/plot_stake"}}) + "\n")
-# Redstone dust, redrawn as an insulated wire: a bright core between darker edges, with a small
-# plain joint in the middle of each block. These replace the game's own textures (for players
+# Redstone dust, redrawn as an insulated wire: a bright core between darker edges, with a
+# square joint where wires meet or turn. These replace the game's own textures (for players
 # with the mod), so they are greys: the game tints them red, brighter the stronger the signal.
 WIRE = {".": (0, 0, 0, 0), "e": (95, 95, 95, 255), "c": (255, 255, 255, 255), "s": (190, 190, 190, 255), "j": (140, 140, 140, 255)}
 VANILLA = ASSETS.parent / "minecraft/textures/block"
 # The game builds a junction out of overlapping flat pieces at the same height: a half-tile strip
-# for each arm, plus the dot. Where two pieces overlap and disagree about a pixel, the two fight
-# and the junction flickers. So the middle four by four, the only place arms and dot overlap, is
-# one flat shade in every texture, and looks the same whichever way a piece is turned.
-arm, middle = "......ecse......", "......ssss......"
-line = art([arm] * 6 + [middle] * 4 + [arm] * 6, WIRE)
+# for each arm, plus the dot. Where two arms cross they disagree about the pixels in the middle,
+# and pieces at one height that disagree flicker. Arms only ever cross where the game also draws
+# the dot, so the dot is lifted a hair above them and made solid over the whole crossing: it is
+# what you see there, and the arms can stay a plain unbroken wire for straight runs.
+line = art(["......ecse......"] * 16, WIRE)
 png(VANILLA / "redstone_dust_line0.png", line)
 png(VANILLA / "redstone_dust_line1.png", line)
-png(VANILLA / "redstone_dust_dot.png", art(["................"] * 6 + [middle] * 4 + ["................"] * 6, WIRE))
+png(VANILLA / "redstone_dust_dot.png", art([
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    ".....eeeeee.....",
+    ".....ejjjje.....",
+    ".....ejcsje.....",
+    ".....ejssje.....",
+    ".....ejjjje.....",
+    ".....eeeeee.....",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+], WIRE))
+DOT_HEIGHT = 0.5        # the arms are at 0.25
+flat = lambda texture, tinted: {"from": [0, DOT_HEIGHT, 0], "to": [16, DOT_HEIGHT, 16], "shade_direction_override": "up", "faces": {
+    "up": dict({"uv": [0, 0, 16, 16], "texture": texture}, **({"tintindex": 0} if tinted else {})),
+    "down": dict({"uv": [0, 16, 16, 0], "texture": texture}, **({"tintindex": 0} if tinted else {}))}}
+(VANILLA.parent.parent / "models/block").mkdir(parents=True, exist_ok=True)
+(VANILLA.parent.parent / "models/block/redstone_dust_dot.json").write_text(json.dumps({
+    "ambientocclusion": False,
+    "textures": {"particle": "block/redstone_dust_dot",
+                 "line": {"sprite": "block/redstone_dust_dot", "force_translucent": True},
+                 "overlay": {"sprite": "block/redstone_dust_overlay", "force_translucent": True}},
+    "elements": [flat("#line", True), flat("#overlay", False)]}, indent=2) + "\n")
 for name in ("line0", "line1", "dot"):
     (VANILLA / f"redstone_dust_{name}.png.mcmeta").write_text('{"texture": {"mipmap_strategy": "mean"}}\n')
 
