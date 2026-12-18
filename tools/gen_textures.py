@@ -235,4 +235,33 @@ cap_sides = {face: {"uv": [4, 0, 12, 2], "texture": "#post"} for face in ("north
 }, indent=2) + "\n")
 (ASSETS / "blockstates/plot_stake.json").write_text(json.dumps({"variants": {"": {"model": "minecorruption:block/plot_stake"}}}, indent=2) + "\n")
 (ASSETS / "items/plot_stake.json").write_text(json.dumps({"model": {"type": "minecraft:model", "model": "minecorruption:block/plot_stake"}}) + "\n")
+# Redstone dust, redrawn as an insulated wire: a bright core between darker edges, with a
+# square joint where wires meet or turn. These replace the game's own textures (for players
+# with the mod), so they are greys: the game tints them red, brighter the stronger the signal.
+WIRE = {".": (0, 0, 0, 0), "e": (95, 95, 95, 255), "c": (255, 255, 255, 255), "s": (190, 190, 190, 255), "j": (140, 140, 140, 255)}
+VANILLA = ASSETS.parent / "minecraft/textures/block"
+line = art(["......ecse......"] * 16, WIRE)
+png(VANILLA / "redstone_dust_line0.png", line)
+png(VANILLA / "redstone_dust_line1.png", line)
+png(VANILLA / "redstone_dust_dot.png", art([
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+    ".....eeeeee.....",
+    ".....ejjjje.....",
+    ".....ejcsje.....",
+    ".....ejssje.....",
+    ".....ejjjje.....",
+    ".....eeeeee.....",
+    "................",
+    "................",
+    "................",
+    "................",
+    "................",
+], WIRE))
+for name in ("line0", "line1", "dot"):
+    (VANILLA / f"redstone_dust_{name}.png.mcmeta").write_text('{"texture": {"mipmap_strategy": "mean"}}\n')
+
 print("wrote textures, models and blockstates under", ASSETS)

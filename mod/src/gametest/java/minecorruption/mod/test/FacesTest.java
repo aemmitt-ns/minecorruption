@@ -75,6 +75,26 @@ public class FacesTest implements FabricClientGameTest {
             set(server, COMPUTER, "minecorruption:computer[facing=north]");
             ctx.waitTicks(10);
 
+            // a look at the wiring: straight runs, corners, a crossing and a climb, half of it live
+            server.runCommand("fill -6 209 10 6 209 20 minecraft:smooth_stone");
+            server.runCommand("fill -5 210 12 5 210 12 minecraft:redstone_wire");
+            server.runCommand("fill 0 210 12 0 210 18 minecraft:redstone_wire");
+            server.runCommand("fill -5 210 16 0 210 16 minecraft:redstone_wire");
+            server.runCommand("setblock -5 210 11 minecraft:redstone_block");
+            server.runCommand("fill 2 210 15 5 210 15 minecraft:redstone_wire");
+            server.runCommand("fill 5 210 16 5 210 18 minecraft:redstone_wire");
+            server.runCommand("setblock 3 210 18 minecraft:stone");
+            server.runCommand("setblock 3 211 18 minecraft:redstone_wire");
+            server.runCommand("setblock 4 210 18 minecraft:redstone_wire");
+            server.runCommand("setblock 0 214 8 minecraft:glass");
+            server.runCommand("tp @p 0.5 215 8.9 0 48");
+            ctx.getInput().resizeWindow(1280, 720);
+            ctx.waitTicks(30);
+            ctx.takeScreenshot("f2-wire");
+            ctx.getInput().resizeWindow(854, 480);
+            server.runCommand("tp @p 0.5 205 -3.5 0 0");
+            ctx.waitTicks(10);
+
             // a signal arriving at one face is read on that face alone
             set(server, COMPUTER.below(), "minecraft:redstone_block");
             ctx.waitTicks(6);
