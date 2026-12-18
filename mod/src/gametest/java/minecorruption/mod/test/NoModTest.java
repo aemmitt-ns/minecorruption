@@ -62,6 +62,25 @@ public class NoModTest implements FabricClientGameTest {
             // uses a client with no mods at all.)
             ctx.takeScreenshot("n1-no-mod-world");
 
+            // what this player is sent in place of the computer and its item, with and without the resource pack
+            boolean pack = Boolean.getBoolean("minecorruption.pack.always");
+            String block = server.computeOnServer(s -> minecorruption.mod.ModClients.asSeenBy(s.getPlayerList().getPlayers().get(0),
+                    s.overworld().getBlockState(COMPUTER)).toString());
+            String item = server.computeOnServer(s -> {
+                net.minecraft.world.item.ItemStack sent = minecorruption.mod.ModClients.asSeenBy(s.getPlayerList().getPlayers().get(0),
+                        new net.minecraft.world.item.ItemStack(minecorruption.mod.ModContent.COMPUTER_ITEM));
+                return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(sent.getItem()) + " drawn as " + sent.get(net.minecraft.core.component.DataComponents.ITEM_MODEL)
+                        + " named " + sent.getHoverName().getString();
+            });
+            if (pack) {
+                check(block.contains("minecraft:note_block") && block.contains("instrument=custom_head") && block.contains("note=8"),
+                        "with the pack, a north-facing computer at its prompt should be sent as its note block state: " + block);
+                check(item.equals("minecraft:blast_furnace drawn as minecorruption:computer named Lock Computer"), "with the pack, the item should use the mod's picture: " + item);
+            } else {
+                check(block.contains("minecraft:blast_furnace"), "without the pack, the computer should be sent as a blast furnace: " + block);
+                check(item.equals("minecraft:blast_furnace drawn as minecraft:blast_furnace named Lock Computer"), "without the pack, the item should use a picture the player has: " + item);
+            }
+
             // the terminal is a vanilla dialog
             input.lookAt(COMPUTER);
             ctx.waitTicks(2);

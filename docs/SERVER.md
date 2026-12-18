@@ -18,33 +18,52 @@ Players who want the full experience put the same two jars in their own `mods` f
 ## What players without the mod get
 
 They can join, walk about, use every lock's terminal and the debugger, and stake a plot.
-The computer looks like a blast furnace to them, a disk like a music disc, and the
-terminal and debugger are plain dialog windows. They cannot write programs: the in-game
+Unless they take the server's resource pack (below), the computer looks like a blast
+furnace to them and a disk like a music disc. The terminal and debugger are plain dialog
+windows either way. They cannot write programs: the in-game
 editor needs the mod.
 
-### The wire look, for players without the mod
+### The resource pack, for players without the mod
 
-Players with the mod see redstone dust drawn as red wire. To give everyone else the same
-look, offer them the resource pack that the build makes alongside the mod:
+Without it, a player who does not have the mod sees stand-ins: the computer as a blast
+furnace, the debugger as a compass, and so on. With it they see the real thing: the
+computer drawn as a computer, with its screen and signal light, the mod's own item
+pictures, and redstone as red wire.
 
-    ./gradlew :mod:resourcePack
+The pack is inside the mod. On the running server:
 
-writes `mod/build/libs/minecorruption-resource-pack.zip` and prints its SHA-1. Put the
-zip somewhere players can download it directly (a file on your own web space, or an asset
-on a GitHub release: the address must return the zip itself, not a page about it), then
-in `server.properties`:
+    /minecorruption pack
+
+writes `minecorruption-resource-pack.zip` into the server's folder and prints its SHA-1.
+(Building from source, `./gradlew :mod:resourcePack` makes the same file in
+`mod/build/libs/`.) Put the zip somewhere players can download it directly: a file on
+your own web space, or an asset on a GitHub release. The address must return the zip
+itself, not a page about it. Then in `server.properties`:
 
     resource-pack=https://example.com/minecorruption-resource-pack.zip
-    resource-pack-sha1=<the SHA-1 the build printed>
+    resource-pack-sha1=<the SHA-1 that was printed>
     require-resource-pack=false
 
-Each player is asked once whether to accept it. With `require-resource-pack=true` a
-player who declines cannot join, so leave it `false` unless you mean that. Rebuild and
-update both lines whenever the pack changes; the SHA-1 is how clients know to fetch it
-again. Players who have the mod already have these textures and lose nothing by accepting.
+and restart the server. Each player is asked once whether to accept the pack.
 
-The pack only restyles redstone dust. It does not make the computer or the other items
-look like the mod's own: without the mod those stay the furnace, compass, clock and so on.
+- A player who accepts is shown the real look from then on. A player who declines, or
+  whose download fails, keeps the stand-ins; nothing breaks either way.
+- The server only treats a player as having the pack if the SHA-1 in `server.properties`
+  is this pack's. After updating the mod, run `/minecorruption pack` again, upload the new
+  file and update both lines. `/minecorruption pack` also says whether the server is
+  offering the pack and how many players online have loaded it.
+- With `require-resource-pack=true`, a player who declines cannot join. Leave it `false`
+  unless you mean that.
+- If you already offer a pack of your own, merge this one into it. The SHA-1 will then no
+  longer match, so start the server with `-Dminecorruption.pack.always=true` to tell the mod
+  that every player without the mod has the art.
+
+How it works, in case something looks odd: for these players the server sends a computer
+as a note block in one of twelve states that the plain game never tells apart from any
+other note block, and the pack draws those twelve as the computer. Ordinary note blocks
+look the same as always, with one exception: a note block under a player's head, tuned to
+notes 1 to 12, will look like a computer to players with the pack. The plot stake is still
+shown as an end rod.
 
 ## Settings worth a look
 

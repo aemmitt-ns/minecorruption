@@ -1,0 +1,278 @@
+{
+ "multipart": [
+  {
+   "when": {
+    "OR": [
+     {
+      "instrument": "harp|basedrum|snare|hat|bass|flute|bell|guitar|chime|xylophone|iron_xylophone|cow_bell|didgeridoo|bit|banjo|pling|trumpet|trumpet_exposed|trumpet_oxidized|trumpet_weathered|zombie|skeleton|creeper|dragon|wither_skeleton|piglin"
+     },
+     {
+      "instrument": "custom_head",
+      "note": "0|13|14|15|16|17|18|19|20|21|22|23|24"
+     }
+    ]
+   },
+   "apply": {
+    "model": "minecraft:block/note_block"
+   }
+  },
+  {
+   "when": {
+    "instrument": "custom_head",
+    "note": "1",
+    "powered": "false"
+   },
+   "apply": {
+    "model": "minecorruption:block/computer_idle_off",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "instrument": "custom_head",
+    "note": "1",
+    "powered": "true"
+   },
+   "apply": {
+    "model": "minecorruption:block/computer_idle_on",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "instrument": "custom_head",
+    "note": "2",
+    "powered": "false"
+   },
+   "apply": {
+    "model": "minecorruption:block/computer_prompt_off",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "instrument": "custom_head",
+    "note": "2",
+    "powered": "true"
+   },
+   "apply": {
+    "model": "minecorruption:block/computer_prompt_on",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "instrument": "custom_head",
+    "note": "3",
+    "powered": "false"
+   },
+   "apply": {
+    "model": "minecorruption:block/computer_fault_off",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "instrument": "custom_head",
+    "note": "3",
+    "powered": "true"
+   },
+   "apply": {
+    "model": "minecorruption:block/computer_fault_on",
+    "y": 180
+   }
+  },
+  {
+   "when": {
+    "instrument": "custom_head",
+    "note": "4",
+    "powered": "false"
+   },
+   "apply": {
+    "model": "minecorruption:block/computer_idle_off",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "instrument": "custom_head",
+    "note": "4",
+    "powered": "true"
+   },
+   "apply": {
+    "model": "minecorruption:block/computer_idle_on",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "instrument": "custom_head",
+    "note": "5",
+    "powered": "false"
+   },
+   "apply": {
+    "model": "minecorruption:block/computer_prompt_off",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "instrument": "custom_head",
+    "note": "5",
+    "powered": "true"
+   },
+   "apply": {
+    "model": "minecorruption:block/computer_prompt_on",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "instrument": "custom_head",
+    "note": "6",
+    "powered": "false"
+   },
+   "apply": {
+    "model": "minecorruption:block/computer_fault_off",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "instrument": "custom_head",
+    "note": "6",
+    "powered": "true"
+   },
+   "apply": {
+    "model": "minecorruption:block/computer_fault_on",
+    "y": 270
+   }
+  },
+  {
+   "when": {
+    "instrument": "custom_head",
+    "note": "7",
+    "powered": "false"
+   },
+   "apply": {
+    "model": "minecorruption:block/computer_idle_off"
+   }
+  },
+  {
+   "when": {
+    "instrument": "custom_head",
+    "note": "7",
+    "powered": "true"
+   },
+   "apply": {
+    "model": "minecorruption:block/computer_idle_on"
+   }
+  },
+  {
+   "when": {
+    "instrument": "custom_head",
+    "note": "8",
+    "powered": "false"
+   },
+   "apply": {
+    "model": "minecorruption:block/computer_prompt_off"
+   }
+  },
+  {
+   "when": {
+    "instrument": "custom_head",
+    "note": "8",
+    "powered": "true"
+   },
+   "apply": {
+    "model": "minecorruption:block/computer_prompt_on"
+   }
+  },
+  {
+   "when": {
+    "instrument": "custom_head",
+    "note": "9",
+    "powered": "false"
+   },
+   "apply": {
+    "model": "minecorruption:block/computer_fault_off"
+   }
+  },
+  {
+   "when": {
+    "instrument": "custom_head",
+    "note": "9",
+    "powered": "true"
+   },
+   "apply": {
+    "model": "minecorruption:block/computer_fault_on"
+   }
+  },
+  {
+   "when": {
+    "instrument": "custom_head",
+    "note": "10",
+    "powered": "false"
+   },
+   "apply": {
+    "model": "minecorruption:block/computer_idle_off",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "instrument": "custom_head",
+    "note": "10",
+    "powered": "true"
+   },
+   "apply": {
+    "model": "minecorruption:block/computer_idle_on",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "instrument": "custom_head",
+    "note": "11",
+    "powered": "false"
+   },
+   "apply": {
+    "model": "minecorruption:block/computer_prompt_off",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "instrument": "custom_head",
+    "note": "11",
+    "powered": "true"
+   },
+   "apply": {
+    "model": "minecorruption:block/computer_prompt_on",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "instrument": "custom_head",
+    "note": "12",
+    "powered": "false"
+   },
+   "apply": {
+    "model": "minecorruption:block/computer_fault_off",
+    "y": 90
+   }
+  },
+  {
+   "when": {
+    "instrument": "custom_head",
+    "note": "12",
+    "powered": "true"
+   },
+   "apply": {
+    "model": "minecorruption:block/computer_fault_on",
+    "y": 90
+   }
+  }
+ ]
+}

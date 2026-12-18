@@ -102,6 +102,9 @@ terminal and the debugger:
 - The computer appears to them as a blast furnace (lit while it emits a signal), the plot
   stake as an end rod, the debugger as a compass and the programmer as a clock, each with
   its proper name.
+- If the server offers the mod's resource pack and they accept it, they see the computer
+  drawn as a computer, the mod's own item pictures and red-wire redstone instead. See
+  [docs/SERVER.md](docs/SERVER.md).
 - Right-clicking a computer opens a vanilla dialog window with the lock's output and a box to
   type in. Right-clicking with the debugger opens one with the code, registers and stack as
   text, a command box, and buttons for step, step over, step out, step back and run.
@@ -118,7 +121,10 @@ Two checks cover this:
   a client with no mods at all (the `plainclient` project), then drives a lock through the
   server's remote console. This is the proof that such a client can connect and stay connected.
 - `./gradlew :mod:runClientGameTest -PnoMod` clicks through the dialogs and takes screenshots,
-  using a client that only tells the server it has no mod.
+  using a client that only tells the server it has no mod. Add `-PwithPack` for the same
+  with the player treated as having the resource pack.
+- `tools/try-unmodified-client.sh --pack` does the real thing: a client with no mods at all
+  joins a server that offers the pack over HTTP, and the server must see it loaded.
 
 A client that does have the mod is sent the real blocks and items, never the stand-ins.
 

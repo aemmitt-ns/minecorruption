@@ -264,4 +264,27 @@ png(VANILLA / "redstone_dust_dot.png", art([
 for name in ("line0", "line1", "dot"):
     (VANILLA / f"redstone_dust_{name}.png.mcmeta").write_text('{"texture": {"mipmap_strategy": "mean"}}\n')
 
+# For players without the mod who take the resource pack, the server sends a computer as a
+# note block in a state the plain game never tells apart from any other: the custom-head
+# instrument with notes 1 to 12 (ComputerBlock.packState). Here the pack draws those states
+# as the computer, and every other note block state as the ordinary note block.
+PACK = ASSETS.parent.parent.parent.parent / "resourcepack/assets/minecraft/blockstates"
+PACK.mkdir(parents=True, exist_ok=True)
+INSTRUMENTS = ["harp", "basedrum", "snare", "hat", "bass", "flute", "bell", "guitar", "chime", "xylophone", "iron_xylophone",
+               "cow_bell", "didgeridoo", "bit", "banjo", "pling", "trumpet", "trumpet_exposed", "trumpet_oxidized",
+               "trumpet_weathered", "zombie", "skeleton", "creeper", "dragon", "wither_skeleton", "piglin"]     # all but custom_head
+parts = [{"when": {"OR": [{"instrument": "|".join(INSTRUMENTS)},
+                          {"instrument": "custom_head", "note": "|".join(str(n) for n in [0] + list(range(13, 25)))}]},
+          "apply": {"model": "minecraft:block/note_block"}}]
+# the order Direction.get2DDataValue() gives, with the turn each needs from a model that faces north
+for index, (facing, turn) in enumerate((("south", 180), ("west", 270), ("north", 0), ("east", 90))):
+    for s_index, screen in enumerate(("idle", "prompt", "fault")):
+        for powered in ("off", "on"):
+            apply = {"model": f"minecorruption:block/computer_{screen}_{powered}"}
+            if turn:
+                apply["y"] = turn
+            parts.append({"when": {"instrument": "custom_head", "note": str(1 + index * 3 + s_index),
+                                   "powered": "true" if powered == "on" else "false"}, "apply": apply})
+(PACK / "note_block.json").write_text(json.dumps({"multipart": parts}, indent=1) + "\n")
+
 print("wrote textures, models and blockstates under", ASSETS)

@@ -19,7 +19,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * /minecorruption list | flash &lt;pos&gt; &lt;firmware&gt; | secret &lt;pos&gt; &lt;password&gt; | reboot &lt;pos&gt;
- * | open &lt;pos&gt; &lt;players&gt; | disk blank|program &lt;firmware&gt; | drive &lt;pos&gt; lock|unlock|empty|blank|program &lt;firmware&gt; | plots ...
+ * | open &lt;pos&gt; &lt;players&gt; | disk blank|program &lt;firmware&gt; | drive &lt;pos&gt; lock|unlock|empty|blank|program &lt;firmware&gt; | pack | plots ...
  * For whoever builds the map: needs the same permission level as /setblock.
  */
 final class ModCommands {
@@ -136,6 +136,7 @@ final class ModCommands {
                                             context.getSource().sendSuccess(() -> Component.literal("Program disk put in the drive."), true);
                                             return 1;
                                         })))))
+                .then(Commands.literal("pack").executes(ModCommands::pack))
                 .then(Commands.literal("plots")
                         .then(Commands.literal("list").executes(context -> {
                             StringBuilder out = new StringBuilder("Plots here (limit " + Plots.limit(context.getSource().getServer()) + " each):");
@@ -212,6 +213,29 @@ final class ModCommands {
         if (computer == null) return 0;
         computer.setDriveLocked(locked);
         context.getSource().sendSuccess(() -> Component.literal(locked ? "Drive locked." : "Drive unlocked."), true);
+        return 1;
+    }
+
+    /** Writes the resource pack for players without the mod into the server's folder, and says how to offer it. */
+    private static int pack(CommandContext<CommandSourceStack> context) {
+        byte[] bytes = PackClients.bytes();
+        if (bytes == null) {
+            context.getSource().sendFailure(Component.literal("This build of the mod has no resource pack in it."));
+            return 0;
+        }
+        java.nio.file.Path file = context.getSource().getServer().getServerDirectory().resolve(PackClients.FILE);
+        try {
+            java.nio.file.Files.write(file, bytes);
+        } catch (java.io.IOException e) {
+            context.getSource().sendFailure(Component.literal("Could not write " + file + ": " + e.getMessage()));
+            return 0;
+        }
+        boolean offered = PackClients.offered(context.getSource().getServer());
+        context.getSource().sendSuccess(() -> Component.literal("Wrote " + file.toAbsolutePath().normalize() + "\n"
+                + "Host that file where players can download it, then in server.properties set\n"
+                + "  resource-pack=<its address>\n  resource-pack-sha1=" + PackClients.sha1() + "\n"
+                + (offered ? "This server is offering this pack now; " + PackClients.count(context.getSource().getServer()) + " player(s) online have loaded it."
+                        : "This server is not offering this pack at the moment.")), false);
         return 1;
     }
 

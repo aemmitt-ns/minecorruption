@@ -77,6 +77,10 @@ public final class DiskItem extends Item implements PolymerItem, PolymerClientDe
     @Override public Item getPolymerItem(ItemStack stack, PacketContext context) { return ModClients.hasMod(context) ? this : Items.MUSIC_DISC_13; }
     @Override public boolean canSyncRawToClient(PacketContext context) { return ModClients.hasMod(context); }
 
+    @Override public net.minecraft.resources.Identifier getPolymerItemModel(ItemStack stack, PacketContext context, HolderLookup.Provider lookup) {
+        return ModItem.model(stack, Items.MUSIC_DISC_13, context);
+    }
+
     /** A client with the mod is sent the disk itself, and writes the tooltip below from it. */
     @Override public ItemStack getPolymerItemStack(ItemStack stack, TooltipFlag tooltip, PacketContext context, HolderLookup.Provider lookup) {
         return ModClients.hasMod(context) ? stack : PolymerItem.super.getPolymerItemStack(stack, tooltip, context, lookup);

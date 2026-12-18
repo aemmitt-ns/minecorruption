@@ -95,13 +95,41 @@ public class FacesTest implements FabricClientGameTest {
             server.runCommand("tp @p 0.5 205 -3.5 0 0");
             ctx.waitTicks(10);
 
-            // the resource pack built for players without the mod is one this version of the game accepts
+            // the resource pack built for players without the mod is one this version of the game accepts,
+            // and with it switched on the note block states that stand for a computer are drawn as one
             String pack = ctx.computeOnClient(c -> {
                 c.getResourcePackRepository().reload();
                 var found = c.getResourcePackRepository().getPack("file/minecorruption-resource-pack.zip");
                 return found == null ? "missing; the game sees " + c.getResourcePackRepository().getAvailableIds() : found.getCompatibility().name();
             });
             check(pack.equals("COMPATIBLE"), "the resource pack should be offered and compatible: " + pack);
+            ctx.runOnClient(c -> {
+                java.util.List<String> selected = new java.util.ArrayList<>(c.getResourcePackRepository().getSelectedIds());
+                selected.add("file/minecorruption-resource-pack.zip");
+                c.getResourcePackRepository().setSelected(selected);
+                c.reloadResourcePacks();
+            });
+            ctx.waitTicks(100);
+            server.runCommand("fill -6 220 10 6 220 16 minecraft:smooth_stone");
+            server.runCommand("setblock -5 221 14 minecraft:note_block");
+            for (int note = 1; note <= 12; note++) {
+                int x = -4 + (note - 1) % 6 * 2, z = note <= 6 ? 14 : 12;
+                server.runCommand("setblock " + x + " 221 " + z + " minecraft:note_block[instrument=custom_head,note=" + note + ",powered=" + (note % 2 == 0) + "]");
+            }
+            server.runCommand("setblock -5 221 12 minecraft:note_block[instrument=custom_head,note=13]");
+            server.runCommand("item replace entity @p hotbar.0 with minecraft:blast_furnace[item_model=\"minecorruption:computer\"]");
+            server.runCommand("item replace entity @p hotbar.1 with minecraft:recovery_compass[item_model=\"minecorruption:debugger\"]");
+            server.runCommand("item replace entity @p hotbar.2 with minecraft:clock[item_model=\"minecorruption:programmer\"]");
+            server.runCommand("item replace entity @p hotbar.3 with minecraft:music_disc_13[item_model=\"minecorruption:disk\"]");
+            server.runCommand("item replace entity @p hotbar.4 with minecraft:end_rod[item_model=\"minecorruption:plot_stake\"]");
+            server.runCommand("setblock 0 224 5 minecraft:glass");
+            server.runCommand("tp @p 0.5 225 5.9 0 35");
+            ctx.getInput().resizeWindow(1280, 720);
+            ctx.waitTicks(30);
+            ctx.takeScreenshot("f3-pack-note-blocks");
+            ctx.getInput().resizeWindow(854, 480);
+            server.runCommand("tp @p 0.5 205 -3.5 0 0");
+            ctx.waitTicks(10);
 
             // a signal arriving at one face is read on that face alone
             set(server, COMPUTER.below(), "minecraft:redstone_block");

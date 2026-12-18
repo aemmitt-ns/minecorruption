@@ -45,6 +45,11 @@ if (project.hasProperty('noMod')) {
     loom.runs.configureEach { vmArg '-Dminecorruption.noClient=true' }
 }
 
+// `-PwithPack` (with -PnoMod) makes the server treat every player as having taken the resource pack
+if (project.hasProperty('withPack')) {
+    loom.runs.configureEach { vmArg '-Dminecorruption.pack.always=true' }
+}
+
 // `-Ponly=EditorTest` (or a comma-separated list) runs just those play-throughs instead of all of them
 if (project.hasProperty('only')) {
     loom.runs.configureEach { vmArg "-Dminecorruption.only=${project.property('only')}" }
@@ -73,21 +78,24 @@ processResources {
     filesMatching("fabric.mod.json") {
         expand "version": version
     }
+    from({ tasks.named('resourcePack') })    // see PackClients
     // the demo firmware lives in core (its tests and CLI use it); ship it as built-in datapack content too
     from(project(':core').file('src/main/resources/minecorruption/firmware')) {
         into 'data/minecorruption/minecorruption/firmware/msp430'
     }
 }
 
-// A resource pack for players who do not have the mod: the same redstone-as-wire textures the
-// mod gives its own players. A server offers it with resource-pack= in server.properties
-// (see docs/SERVER.md). `./gradlew :mod:resourcePack` writes it to mod/build/libs/.
+// A resource pack for players who do not have the mod: with it they see the mod's own items,
+// the computer as a computer, and redstone as wire. A server offers it with resource-pack= in
+// server.properties (see docs/SERVER.md). `./gradlew :mod:resourcePack` writes it to
+// mod/build/libs/; it also travels inside the mod jar, which is how the server knows its SHA-1.
 tasks.register('resourcePack', Zip) {
     archiveFileName = 'minecorruption-resource-pack.zip'
     destinationDirectory = layout.buildDirectory.dir('libs')
     from('src/resourcepack')
     from('src/main/resources') {
-        include 'assets/minecraft/**'
+        include 'assets/minecraft/**'       // redstone drawn as wire
+        include 'assets/minecorruption/**'  // the mod's own models and textures, for the items and the computer
     }
     // the same bytes every time, so the pack's SHA-1 only changes when its contents do
     preserveFileTimestamps = false

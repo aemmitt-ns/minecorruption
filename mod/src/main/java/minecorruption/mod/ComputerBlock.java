@@ -19,6 +19,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.AbstractFurnaceBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.NoteBlock;
+import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
@@ -59,14 +61,33 @@ public final class ComputerBlock extends Block implements EntityBlock, PolymerBl
     }
 
     /**
-     * A client that has the mod is sent the real block, untouched. What a client without the mod
-     * is shown: a blast furnace facing the same way, lit while the computer is emitting a signal.
-     * It is the same hardness and, like a computer, something you click.
+     * What each kind of client is sent. One with the mod: the real block, untouched. One without
+     * the mod that took the server's resource pack: a note block in a state the game never
+     * otherwise distinguishes, which the pack draws as this computer (see {@link #packState}).
+     * Anyone else: a blast furnace facing the same way, lit while the computer is emitting a
+     * signal. All three are something you click.
      */
     @Override public BlockState getPolymerBlockState(BlockState state, PacketContext context) {
         if (ModClients.hasMod(context)) return state;
+        if (PackClients.hasPack(context)) return packState(state);
         return Blocks.BLAST_FURNACE.defaultBlockState().setValue(AbstractFurnaceBlock.FACING, state.getValue(FACING))
                 .setValue(AbstractFurnaceBlock.LIT, state.getValue(POWERED));
+    }
+
+    /** The instrument a note block takes on under a player's head: the rarest there is, and here the mark of a computer. */
+    public static final NoteBlockInstrument PACK_INSTRUMENT = NoteBlockInstrument.CUSTOM_HEAD;
+
+    /**
+     * The note block state that stands for a computer state, for players with the resource pack.
+     * All note blocks look alike in the plain game, so the pack can redraw a few of their 1350
+     * states without changing any real note block: those with the custom-head instrument and
+     * notes 1 to 12, one for each way a computer can face and what its screen shows; "powered"
+     * is the computer's signal light. tools/gen_textures.py writes the pack's side of this.
+     */
+    public static BlockState packState(BlockState state) {
+        int note = 1 + state.getValue(FACING).get2DDataValue() * Screen.values().length + state.getValue(SCREEN).ordinal();
+        return Blocks.NOTE_BLOCK.defaultBlockState().setValue(NoteBlock.INSTRUMENT, PACK_INSTRUMENT)
+                .setValue(NoteBlock.NOTE, note).setValue(NoteBlock.POWERED, state.getValue(POWERED));
     }
 
     @Override public boolean canSyncRawToClient(PacketContext context) {
@@ -145,6 +166,9 @@ public final class ComputerBlock extends Block implements EntityBlock, PolymerBl
 
     @Override protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, Orientation orientation, boolean movedByPiston) {
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof ComputerBlockEntity computer) computer.refreshInputs();
+        // A client drawing this as a note block re-guesses the note block's instrument whenever
+        // the block above or below changes. Say again what it should look like.
+        if (level instanceof net.minecraft.server.level.ServerLevel server) server.getChunkSource().blockChanged(pos);
     }
 
     /** World direction of one of the machine's faces (see RedstonePort), for a block facing {@code facing}. */

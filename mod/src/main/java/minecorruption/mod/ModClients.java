@@ -30,4 +30,16 @@ public final class ModClients {
         if (listener instanceof ServerConfigurationPacketListenerImpl configuration) return ServerConfigurationNetworking.canSend(configuration, Net.Open.TYPE);
         return false;
     }
+
+    /** What a player's client is told a block is: the block itself, or whatever stands in for it there. */
+    public static net.minecraft.world.level.block.state.BlockState asSeenBy(ServerPlayer player, net.minecraft.world.level.block.state.BlockState state) {
+        PacketContext context = ((net.fabricmc.fabric.api.networking.v1.context.PacketContextProvider) player.connection).getPacketContext();
+        return eu.pb4.polymer.core.api.block.PolymerBlockUtils.getPolymerBlockState(state, context);
+    }
+
+    /** Likewise for an item. */
+    public static net.minecraft.world.item.ItemStack asSeenBy(ServerPlayer player, net.minecraft.world.item.ItemStack stack) {
+        PacketContext context = ((net.fabricmc.fabric.api.networking.v1.context.PacketContextProvider) player.connection).getPacketContext();
+        return eu.pb4.polymer.core.api.item.PolymerItemUtils.getPolymerItemStack(stack, context, player.registryAccess());
+    }
 }

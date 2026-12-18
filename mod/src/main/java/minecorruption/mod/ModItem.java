@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.networking.v1.context.PacketContext;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -18,6 +19,10 @@ import net.minecraft.world.level.block.Block;
  */
 public final class ModItem {
     private ModItem() {}
+
+    static Identifier model(ItemStack stack, Item standIn, PacketContext context) {
+        return (PackClients.hasPack(context) ? stack.getItem() : standIn).components().get(DataComponents.ITEM_MODEL);
+    }
 
     /** A plain item. */
     public static final class Simple extends Item implements PolymerItem, PolymerClientDecoded {
@@ -32,6 +37,11 @@ public final class ModItem {
 
         @Override public Item getPolymerItem(ItemStack stack, PacketContext context) { return ModClients.hasMod(context) ? this : standIn; }
         @Override public boolean canSyncRawToClient(PacketContext context) { return ModClients.hasMod(context); }
+
+        /** Our own picture for a player who took the resource pack; otherwise the stand-in's, since they have no other. */
+        @Override public Identifier getPolymerItemModel(ItemStack stack, PacketContext context, HolderLookup.Provider lookup) {
+            return ModItem.model(stack, standIn, context);
+        }
 
         /** A client with the mod is sent the item itself; anything else it would draw, and place, would be the stand-in. */
         @Override public ItemStack getPolymerItemStack(ItemStack stack, TooltipFlag tooltip, PacketContext context, HolderLookup.Provider lookup) {
@@ -56,6 +66,11 @@ public final class ModItem {
 
         @Override public Item getPolymerItem(ItemStack stack, PacketContext context) { return ModClients.hasMod(context) ? this : standIn; }
         @Override public boolean canSyncRawToClient(PacketContext context) { return ModClients.hasMod(context); }
+
+        /** Our own picture for a player who took the resource pack; otherwise the stand-in's, since they have no other. */
+        @Override public Identifier getPolymerItemModel(ItemStack stack, PacketContext context, HolderLookup.Provider lookup) {
+            return ModItem.model(stack, standIn, context);
+        }
 
         /** A client with the mod is sent the item itself; anything else it would draw, and place, would be the stand-in. */
         @Override public ItemStack getPolymerItemStack(ItemStack stack, TooltipFlag tooltip, PacketContext context, HolderLookup.Provider lookup) {
