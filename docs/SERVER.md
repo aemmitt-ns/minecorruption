@@ -121,10 +121,16 @@ Each player may hold one plot by default.
 
 ## Computers
 
-Whoever places a computer owns it; so does the owner of the plot it stands in. Only an
+Whoever places a computer owns it. Only an
 owner or an operator can open the editor on it, which also means only they can read its
 program's source. Anyone can use its terminal, and anyone can debug it: the debugger
 works on a private copy, so nothing done there affects the real computer.
+
+A broken computer drops as an item with its program, password and settings inside, and
+placing that item restores them; it keeps its owner wherever it is put down. A computer
+that a command or function placed has no owner, and belongs to whoever owns the plot it
+stands in. Removing one with `/setblock` or `/fill` drops nothing, so its program is gone:
+break it by hand if you want to keep it.
 
 A computer's drive takes one disk. Anyone can put a disk in or take it out unless the
 drive is locked (the editor's Lock drive button, or the command below), so lock the drive

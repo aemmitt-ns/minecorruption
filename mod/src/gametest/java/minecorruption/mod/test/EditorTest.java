@@ -110,6 +110,85 @@ public class EditorTest implements FabricClientGameTest {
         input.pressKey(InputConstants.KEY_ESCAPE);
         ctx.waitTicks(5);
 
+        // breaking the computer must not throw the program away: the item that drops carries it
+        server.runOnServer(s -> s.overworld().destroyBlock(COMPUTER, true, s.getPlayerList().getPlayers().get(0)));
+        ctx.waitTicks(5);
+        check(server.computeOnServer(s -> s.overworld().getBlockState(COMPUTER).isAir()), "the computer should be gone");
+        String carried = server.computeOnServer(s -> {
+            for (var entity : s.overworld().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(COMPUTER).inflate(3))) {
+                if (!entity.getItem().is(minecorruption.mod.ModContent.COMPUTER_ITEM)) continue;
+                var data = entity.getItem().get(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA);
+                s.getPlayerList().getPlayers().get(0).setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, entity.getItem().copy());
+                entity.discard();
+                return data == null ? "an empty computer" : data.getUnsafe().getStringOr("source", "(no source)");
+            }
+            return "nothing";
+        });
+        check(carried.contains("wants the word"), "the dropped computer should carry its program, but it carried: " + carried.substring(0, Math.min(60, carried.length())));
+        ctx.waitTicks(5);
+        String tip = ctx.computeOnClient(c -> {
+            StringBuilder all = new StringBuilder();
+            for (var line : c.player.getMainHandItem().getTooltipLines(net.minecraft.world.item.Item.TooltipContext.of(c.level), c.player, net.minecraft.world.item.TooltipFlag.NORMAL)) all.append(line.getString()).append(" / ");
+            return all.toString();
+        });
+        check(tip.contains("Holds a program"), "the item should say it holds a program: " + tip);
+        // its owner's client is sent what is inside; anyone else's is not
+        check(server.computeOnServer(s -> {
+            var player = s.getPlayerList().getPlayers().get(0);
+            return minecorruption.mod.ModClients.asSeenBy(player, player.getMainHandItem()).has(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA);
+        }), "the owner should be sent the program inside their own computer");
+        check(!server.computeOnServer(s -> {
+            var player = s.getPlayerList().getPlayers().get(0);
+            var theirs = player.getMainHandItem().copy();
+            var tag = theirs.get(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA).copyTagWithoutId();
+            tag.putString("owner", new java.util.UUID(9, 9).toString());
+            theirs.set(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA,
+                    net.minecraft.world.item.component.TypedEntityData.of(minecorruption.mod.ModContent.COMPUTER_ENTITY, tag));
+            return minecorruption.mod.ModClients.asSeenBy(player, theirs).has(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA);
+        }), "someone carrying another player's computer must not be sent the program inside it");
+
+        // putting it down again brings everything back, and the program starts afresh
+        server.runOnServer(s -> {
+            var player = s.getPlayerList().getPlayers().get(0);
+            var stack = player.getMainHandItem();
+            var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(COMPUTER.below()).add(0, 0.5, 0),
+                    net.minecraft.core.Direction.UP, COMPUTER.below(), false);
+            ((net.minecraft.world.item.BlockItem) stack.getItem()).place(new net.minecraft.world.item.context.BlockPlaceContext(
+                    player, net.minecraft.world.InteractionHand.MAIN_HAND, stack, hit));
+        });
+        ctx.waitTicks(10);
+        check(server.computeOnServer(s -> computer(s).title()).equals("custom program"), "the placed computer should be running the program it carried");
+        check(server.computeOnServer(s -> computer(s).machine().firmware().hints().size()) == 2, "with its hints");
+        check(server.computeOnServer(s -> computer(s).owner().equals(s.getPlayerList().getPlayers().get(0).getUUID())), "and its owner");
+        check(top(server) == 0 && server.computeOnServer(s -> computer(s).machine().state()) == Machine.State.WAITING_INPUT, "started afresh, not where it left off");
+        server.runOnServer(s -> computer(s).machine().provideInput("open".getBytes()));
+        ctx.waitTicks(10);
+        check(top(server) == 9, "and working as before");
+
+        // in creative mode breaking drops nothing, except a computer with something in it
+        server.runCommand("setblock 3 200 3 minecorruption:computer[facing=north]");
+        server.runCommand("setblock 3 200 5 minecorruption:computer[facing=north]");
+        server.runCommand("minecorruption flash 3 200 5 minecorruption:door");
+        server.runCommand("gamemode creative @p");
+        server.runCommand("kill @e[type=item]");
+        ctx.waitTicks(5);
+        server.runOnServer(s -> {
+            s.getPlayerList().getPlayers().get(0).gameMode.destroyBlock(new BlockPos(3, 200, 3));
+            s.getPlayerList().getPlayers().get(0).gameMode.destroyBlock(new BlockPos(3, 200, 5));
+        });
+        ctx.waitTicks(5);
+        String drops = server.computeOnServer(s -> {
+            StringBuilder all = new StringBuilder();
+            for (var entity : s.overworld().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(new BlockPos(3, 200, 4)).inflate(4))) {
+                var data = entity.getItem().get(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA);
+                all.append(data == null ? "plain" : data.getUnsafe().getStringOr("firmware", "?")).append(";");
+            }
+            return all.toString();
+        });
+        check(drops.equals("minecorruption:door;"), "in creative, only the computer with something in it should drop, and carry it: " + drops);
+        server.runCommand("kill @e[type=item]");
+        server.runCommand("gamemode survival @p");
+
         // plots are saved with the world too
         server.runOnServer(s -> minecorruption.mod.Plots.of(s.overworld()).claim(s, new java.util.UUID(3, 3), "Tester", new BlockPos(200, 64, 200), true));
 

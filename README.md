@@ -66,6 +66,12 @@ Type `help` at the prompt.
   drive instead of installing it. A computer running the `boot` firmware (the loader) runs
   whatever program disk is put in it. **Lock drive** makes the disk in a computer yours
   alone to change, so a level's disk cannot be walked off with.
+- Breaking a computer does not lose what is in it. If it holds a program of its own, a
+  password, other firmware or a locked drive, the item that drops carries all of that (its
+  tooltip says "Holds a program"), and placing it brings everything back with the program
+  started afresh. This holds in creative mode too, where a block normally drops nothing.
+  The item keeps its owner: someone else can carry it and set it down, but cannot open its
+  program, and their game is never sent what is inside. The disk drops separately.
 - Whoever places a computer owns it. Only the owner, or an operator, can open the editor on
   it (and so read its source). Anyone can use its terminal or debug it.
 - **Plot Stake**: plant one to claim the 24 by 24 blocks around it, bottom of the world to the

@@ -147,9 +147,38 @@ public final class ComputerBlockEntity extends BlockEntity {
 
     boolean mayProgram(ServerPlayer player) {
         if (player.getUUID().equals(owner) || player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) return true;
-        // a computer standing in your plot is yours to program, whoever put it there
+        // A computer nobody owns (one a command or function put there) belongs to whoever owns the plot
+        // it stands in. One that has an owner stays theirs wherever it is carried and set down.
+        if (owner != null) return false;
         Plots.Plot plot = level instanceof ServerLevel serverLevel ? Plots.of(serverLevel).at(worldPosition) : null;
         return plot != null && plot.owner().equals(player.getUUID());
+    }
+
+    public UUID owner() {
+        return owner;
+    }
+
+    // ---- picked up and put down ------------------------------------------------
+
+    /** Whether there is anything here that would be lost if the block simply vanished. */
+    boolean hasContents() {
+        return source != null || !secret.isEmpty() || driveLocked || !firmwareId.equals(Minecorruption.id("tutorial"));
+    }
+
+    /**
+     * This computer as an item. If it holds anything, the item carries it, the way a shulker box
+     * carries its contents: the program and hints, the password, what firmware it runs, the drive
+     * lock and who owns it. Placing the item brings all of it back, and the program starts afresh.
+     * The disk is not included: it drops beside the computer, as a disk.
+     */
+    net.minecraft.world.item.ItemStack asItem() {
+        net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(ModContent.COMPUTER_ITEM);
+        if (!hasContents() || level == null) return stack;
+        net.minecraft.nbt.CompoundTag tag = saveCustomOnly(level.registryAccess());
+        for (String gone : new String[] {"state", "firmware_hash", "log", "disk", "disk_label", "disk_protected"}) tag.remove(gone);
+        stack.set(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA,
+                net.minecraft.world.item.component.TypedEntityData.of(ModContent.COMPUTER_ENTITY, tag));
+        return stack;
     }
 
     void openEditor(ServerPlayer player) {

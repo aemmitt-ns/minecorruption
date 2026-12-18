@@ -105,8 +105,26 @@ public final class ComputerBlock extends Block implements EntityBlock, PolymerBl
     /** Whoever places a computer owns it: only they (or an operator) can reprogram it or read its source. */
     @Override public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
         if (placer instanceof ServerPlayer player && level.getBlockEntity(pos) instanceof ComputerBlockEntity computer) {
-            computer.claim(player.getUUID());
+            // one that was picked up with its program in it comes back with its owner too
+            if (computer.owner() == null) computer.claim(player.getUUID());
         }
+    }
+
+    /** A computer that holds anything drops as an item with all of it inside, whatever broke it. */
+    @Override protected java.util.List<ItemStack> getDrops(BlockState state, net.minecraft.world.level.storage.loot.LootParams.Builder params) {
+        if (params.getOptionalParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_ENTITY) instanceof ComputerBlockEntity computer
+                && computer.hasContents()) {
+            return java.util.List.of(computer.asItem());
+        }
+        return super.getDrops(state, params);
+    }
+
+    /** Breaking a block in creative mode drops nothing, which would throw a program away: drop this one anyway. */
+    @Override public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide() && player.preventsBlockDrops() && level.getBlockEntity(pos) instanceof ComputerBlockEntity computer && computer.hasContents()) {
+            popResource(level, pos, computer.asItem());
+        }
+        return super.playerWillDestroy(level, pos, state, player);
     }
 
     @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
