@@ -83,6 +83,7 @@ public class FacesTest implements FabricClientGameTest {
             server.runCommand("setblock -5 210 11 minecraft:redstone_block");
             server.runCommand("fill 2 210 15 5 210 15 minecraft:redstone_wire");
             server.runCommand("fill 5 210 16 5 210 18 minecraft:redstone_wire");
+            server.runCommand("fill -3 210 14 -3 210 18 minecraft:redstone_wire");       // crosses the run along z=16
             server.runCommand("setblock 3 210 18 minecraft:stone");
             server.runCommand("setblock 3 211 18 minecraft:redstone_wire");
             server.runCommand("setblock 4 210 18 minecraft:redstone_wire");
