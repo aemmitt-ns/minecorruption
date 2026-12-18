@@ -237,6 +237,9 @@ The security module's password is set per block with `/minecorruption secret` an
 the machine's memory. A debugger mirror gets neither the password nor the random generator's
 state, so it can't be used to read one or predict the other.
 
+A face powers whatever is against it, and powers a solid block against it the way a lever
+or repeater would: dust, doors and lamps touching that block respond. So a computer standing
+on a floor block reaches things under the floor through its bottom face.
 A face that drives redstone dust reads its own signal back on that face's input.
 The assembler predefines all of these names.
 

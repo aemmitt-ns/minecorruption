@@ -319,10 +319,16 @@ public final class ComputerBlockEntity extends BlockEntity {
         }
         if (outputsChanged) {
             outputsChanged = false;
-            level.updateNeighborsAt(worldPosition, getBlockState().getBlock(), null);
+            outputsMoved();
         }
         showState(m);
         flush();
+    }
+
+    /** Tells the surroundings a signal changed: the blocks against each face, and what touches those, since a face powers the block against it. */
+    private void outputsMoved() {
+        level.updateNeighborsAt(worldPosition, getBlockState().getBlock(), null);
+        for (Direction side : Direction.values()) level.updateNeighborsAt(worldPosition.relative(side), getBlockState().getBlock(), null);
     }
 
     /** Keeps the block's look in step with the machine, with a sound when something changes. */
@@ -439,7 +445,7 @@ public final class ComputerBlockEntity extends BlockEntity {
         outputsChanged = true;
         log.setLength(0);
         unsent.setLength(0);
-        if (machine() == null) level.updateNeighborsAt(worldPosition, getBlockState().getBlock(), null);
+        if (machine() == null) outputsMoved();
         for (ServerPlayer viewer : onlineViewers()) openTerminal(viewer);
         setChanged();
     }

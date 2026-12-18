@@ -128,6 +128,21 @@ public final class ComputerBlock extends Block implements EntityBlock, PolymerBl
         return level.getBlockEntity(pos) instanceof ComputerBlockEntity computer ? computer.output(direction.getOpposite()) : 0;
     }
 
+    /**
+     * The same signal, as strong power: a solid block against a face is powered by it, the way
+     * a block is by a lever on it or a repeater pointing into it. Without this a computer
+     * standing on a floor could never reach anything through the floor.
+     */
+    @Override protected int getDirectSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+        return getSignal(state, level, pos, direction);
+    }
+
+    /** A face powers the block against it, so when a computer goes, what touched those blocks has to look again. */
+    @Override protected void affectNeighborsAfterRemoval(BlockState state, net.minecraft.server.level.ServerLevel level, BlockPos pos, boolean movedByPiston) {
+        super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
+        for (Direction side : Direction.values()) level.updateNeighborsAt(pos.relative(side), this, null);
+    }
+
     @Override protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, Orientation orientation, boolean movedByPiston) {
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof ComputerBlockEntity computer) computer.refreshInputs();
     }
