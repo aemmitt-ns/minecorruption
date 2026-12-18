@@ -474,4 +474,29 @@ class MachineTest {
         assertTrue(out.contains("[redstone back = 15]"), out);
         assertTrue(d.exec("read").contains("missing argument"));
     }
+
+    /** The stack sits just below the program, and what is pushed there can look like a long instruction. */
+    @Test void stackBytesBelowTheProgramDoNotSwallowItsFirstInstruction() {
+        Machine m = new Machine(DeviceAndLevelTest.ARCH, DeviceAndLevelTest.ARCH.assemble("""
+                        .org  0x4400
+                start:  mov   #0x4400, sp
+                        push  #0x40b2           ; as code, the first word of a six-byte instruction
+                        jmp   start
+                        .org  0xfffe
+                        .word start
+                """));
+        Debugger d = new Debugger(m);
+        d.exec("s");
+        d.exec("s");
+        assertEquals(0x40b2, m.bus().read8(0x43fe) | m.bus().read8(0x43ff) << 8);
+        String listing = d.exec("dis 43fe 3");
+        assertTrue(listing.contains("start:") && listing.contains("4400:"), "the listing must still show start at 4400:\n" + listing);
+        assertTrue(listing.contains(".word 0x40b2"), "the stack word should be shown as data:\n" + listing);
+        DebugView view = d.view(8, 2);
+        d.exec("code 43fe");
+        view = d.view(8, 2);
+        assertEquals(0x43fe, view.code().get(0).address());
+        assertEquals(0x4400, view.code().get(1).address());
+        assertEquals("start", view.code().get(1).label());
+    }
 }

@@ -337,7 +337,7 @@ public final class Debugger {
         if (registers.length > 1 && registers[1] != stackShiftSp) stackShift = 0;     // and likewise the stack
         int a = listingTop();
         for (int i = 0; i < codeLines; i++) {
-            Disassembler.Insn insn = disasm.decode(m.bus(), a);
+            Disassembler.Insn insn = listed(a);
             String label = labels.get(a);
             code.add(new DebugView.Line(a, label == null ? "" : label, rawBytes(a, insn.length()),
                     named(insn.text()), m.breakpoints().contains(a)));
@@ -379,7 +379,7 @@ public final class Debugger {
     /** The address {@code lines} instructions after (or, if negative, before) {@code from}. No limit either way. */
     private int moved(int from, int lines) {
         int a = from;
-        for (int i = 0; i < lines; i++) a += disasm.decode(m.bus(), a).length();
+        for (int i = 0; i < lines; i++) a += listed(a).length();
         for (int i = 0; i > lines; i--) a = before(a);
         return a;
     }
@@ -394,7 +394,7 @@ public final class Debugger {
             int a = known.getKey(), previous = a;
             while (a < address) {
                 previous = a;
-                a += disasm.decode(m.bus(), a).length();
+                a += listed(a).length();
             }
             if (a == address) return previous;
         }
@@ -413,10 +413,29 @@ public final class Debugger {
         int a = known.getKey();
         while (a < pc && seen.size() < 2000) {
             seen.add(a);
-            a += disasm.decode(m.bus(), a).length();
+            a += listed(a).length();
         }
         if (a != pc || seen.isEmpty()) return pc;
         return seen.get(Math.max(0, seen.size() - before));
+    }
+
+    /**
+     * What a listing shows at an address. Usually the instruction there, but bytes that are
+     * not code (the stack sits just below the program) can decode as a long instruction that
+     * runs on past a place where an instruction is known to begin: a name, or the program
+     * counter. Such bytes are shown as data, one word at a time, so the listing falls back
+     * into step at that place instead of swallowing it.
+     */
+    private Disassembler.Insn listed(int a) {
+        Disassembler.Insn insn = disasm.decode(m.bus(), a);
+        int end = a + insn.length(), pc = m.cpu().pc(), boundary = end;
+        Integer name = labels.higherKey(a);
+        if (name != null && name < boundary) boundary = name;
+        if (pc > a && pc < boundary) boundary = pc;
+        if (boundary == end) return insn;
+        int length = Math.min(2, boundary - a);
+        int value = length == 2 ? m.bus().read8(a) | m.bus().read8(a + 1) << 8 : m.bus().read8(a);
+        return new Disassembler.Insn(a, length, String.format(length == 2 ? ".word 0x%04x" : ".byte 0x%02x", value));
     }
 
     private String rawBytes(int a, int length) {
@@ -480,7 +499,7 @@ public final class Debugger {
         if (label != null) line(label + ":");
         String source = sourceLines.get(a);
         if (source != null) line("        " + source);
-        Disassembler.Insn i = disasm.decode(m.bus(), a);
+        Disassembler.Insn i = listed(a);
         line(String.format("%s%s:  %-15s %s", a == m.cpu().pc() ? "* " : "  ", addr(a), rawBytes(a, i.length()), named(i.text())));
         return i.length();
     }
