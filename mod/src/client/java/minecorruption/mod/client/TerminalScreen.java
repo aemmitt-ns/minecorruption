@@ -197,7 +197,7 @@ public final class TerminalScreen extends GridScreen {
                 addresses.add(-1);
             }
             if (line.address() == view.pc()) pcRow = text.size();
-            text.add(String.format("  %04x: %-14s %s", line.address(), line.bytes(), line.text()));
+            text.add(String.format("  %04x: %-" + BYTES_WIDTH + "s %s", line.address(), line.bytes(), line.text()));
             addresses.add(line.address());
         }
         int first = 0;       // the server decides where the listing starts, so it can be scrolled without limit
@@ -214,7 +214,11 @@ public final class TerminalScreen extends GridScreen {
             }
             boolean here = address == view.pc();
             if (here) g.fill(gx - 2, y, gx + codeCols * CELL_W, y + CELL_H, CURRENT_LINE);
-            row(g, s, gx, y, here ? INPUT : TEXT);
+            // the raw bytes are for reference: dimmer than the address and the instruction either side of them
+            int bytesFrom = Math.min(s.length(), BYTES_COLUMN), bytesTo = Math.min(s.length(), BYTES_COLUMN + BYTES_WIDTH);
+            row(g, s.substring(0, bytesFrom), gx, y, here ? INPUT : TEXT);
+            row(g, s.substring(bytesFrom, bytesTo), gx + bytesFrom * CELL_W, y, DIM);
+            row(g, s.substring(bytesTo), gx + bytesTo * CELL_W, y, here ? INPUT : TEXT);
             boolean breakpoint = view.code().stream().anyMatch(l -> l.address() == address && l.breakpoint());
             if (breakpoint) row(g, "o", gx, y, ALERT);
             if (here) row(g, ">", gx + (breakpoint ? CELL_W : 0), y, INPUT);
@@ -329,6 +333,7 @@ public final class TerminalScreen extends GridScreen {
     // ---- the row of buttons under the window ---------------------------
 
     /** Label, then what pressing it does: a debugger command, or one of the two special actions. */
+    private static final int BYTES_COLUMN = 8, BYTES_WIDTH = 14;      // where a code line's raw bytes sit: after "  4400: "
     private static final String PANES = "", REBOOT = "!reboot", EJECT = "!eject";
     private static final String[][] DEBUGGER_BUTTONS = {
             {"Step", "s"}, {"Over", "n"}, {"Out", "f"}, {"Back", "back"}, {"Run", "c"}, {"Reset", "r"}, {"Hint", "hint"}, {"Panes", PANES}};
