@@ -223,9 +223,11 @@ and `./mc run`, `./mc debug` and `./mc test` try it in the emulator from the com
 
 | `0x40`        | `RNG`      | word: a fresh random number on every read                |
 | `0x50`        | `HSM_BUF`  | word: address of a zero-terminated password attempt      |
-| `0x52`        | `HSM_CTL`  | write 1 to check the attempt; 2 to check and, if right, drive `HSM_FACE` to 15 |
+| `0x52`        | `HSM_CTL`  | write 1 to check the attempt; 2 to check and, if right, drive `HSM_FACE` to 15; 3 to copy the password into memory at `HSM_BUF` |
 | `0x53`        | `HSM_STATUS` | 1 if the last check matched                            |
 | `0x54`        | `HSM_FACE` | which face `HSM_CTL`=2 opens (0-5)                       |
+| `0x56`-`0x57` | `HSM_LEN`  | the most bytes `HSM_CTL`=3 may store                     |
+| `0x58`-`0x59` | `HSM_CNT`  | how many bytes the last `HSM_CTL`=3 stored               |
 | `0x60`        | `MPU_PAGE` | which 256-byte page `MPU_PERM` refers to                 |
 | `0x61`        | `MPU_PERM` | that page's permissions: bit 0 writable, bit 1 executable |
 | `0x62`        | `MPU_CTL`  | bit 0 enforce permissions, bit 1 lock them until reset   |
@@ -251,7 +253,10 @@ program's bytes; anything that fits in the 4088 bytes left can go on one.
 from a command or a function.
 
 The security module's password is set per block with `/minecorruption secret` and is never in
-the machine's memory. A debugger's copy gets neither the password nor the random generator's
+the machine's memory, unless the program asks for it: writing 3 to `HSM_CTL` copies the
+password into memory, exactly its bytes and at most `HSM_LEN` of them. That is for a
+computer that hands a password to whoever solves it, to be typed at another computer
+somewhere else, so rooms can depend on each other without a redstone line between them. A debugger's copy gets neither the password nor the random generator's
 state, so it can't be used to read one or predict the other; and unless the computer is set
 to `debug live`, it is a new run that has none of the real one's memory either.
 

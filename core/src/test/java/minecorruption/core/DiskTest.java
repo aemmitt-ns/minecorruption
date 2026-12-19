@@ -135,20 +135,18 @@ class DiskTest {
         assertTrue(d.exec("disk").contains("hello disk"));
     }
 
-    @Test void anOldSavedStateFromBeforeTheDriveStillLoads() {
-        Machine m = DeviceAndLevelTest.asm("mov #0x1234, r7\nbis #0x10, sr");
-        m.run(BIG);
-        byte[] now = m.snapshot();
-        // rebuild it as version 2: the same, without the drive's four words
-        int header = 4 + 4, ram = m.bus().size(), driveBytes = 8;
-        byte[] old = new byte[now.length - driveBytes];
-        System.arraycopy(now, 0, old, 0, now.length - ram - driveBytes);
-        System.arraycopy(now, now.length - ram, old, old.length - ram, ram);
-        old[header - 1] = 2;
-        Machine again = DeviceAndLevelTest.asm("mov #0x1234, r7\nbis #0x10, sr");
-        again.restore(old);
-        assertEquals(0x1234, again.cpu().register(7));
-        assertEquals(Machine.State.HALTED, again.state());
+    @Test void savedStatesFromEarlierVersionsStillLoad() {
+        for (int version = 2; version <= 3; version++) {       // 2: before the disk drive; 3: before the module could give its secret out
+            Machine m = DeviceAndLevelTest.asm("mov #0x1234, r7\nbis #0x10, sr");
+            m.run(BIG);
+            byte[] old = m.snapshotAs(version);
+            assertTrue(old.length < m.snapshot().length);
+            Machine again = DeviceAndLevelTest.asm("mov #0x1234, r7\nbis #0x10, sr");
+            again.restore(old);
+            assertEquals(0x1234, again.cpu().register(7), "version " + version);
+            assertEquals(Machine.State.HALTED, again.state());
+            assertArrayEquals(m.bus().ram(), again.bus().ram());
+        }
     }
 
     // ---- program disks and the loader -------------------------------------------

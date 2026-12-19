@@ -18,7 +18,7 @@ public final class Machine {
     /** Something to stop on when it changes: a register, or {@code length} bytes of memory. */
     public record Watch(boolean register, int target, int length) {}
 
-    private static final int MAGIC = 0x4D434F52, VERSION = 3;   // "MCOR"
+    private static final int MAGIC = 0x4D434F52, VERSION = 4;   // "MCOR"
 
     private final Architecture arch;
     private final Firmware firmware;
@@ -216,11 +216,16 @@ public final class Machine {
 
     /** Complete machine state, for saving with the block and for {@link #mirror()}. Breakpoints and the disk in the drive are not included. */
     public byte[] snapshot() {
+        return snapshotAs(VERSION);
+    }
+
+    /** The snapshot as an earlier version of the mod would have written it, to check that those still load. */
+    byte[] snapshotAs(int version) {
         try {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream(bus.size() + 256);
             DataOutputStream out = new DataOutputStream(bytes);
             out.writeInt(MAGIC);
-            out.writeInt(VERSION);
+            out.writeInt(version);
             out.writeUTF(arch.id());
             out.writeByte(state.ordinal());
             out.writeUTF(faultMessage == null ? "" : faultMessage);
@@ -228,9 +233,10 @@ public final class Machine {
             cpu.save(out);
             redstone.save(out);
             console.save(out);
-            hsm.save(out);
+            if (version >= 4) hsm.save(out);
+            else hsm.saveLegacy(out);
             mpu.save(out);
-            drive.save(out);
+            if (version >= 3) drive.save(out);
             out.write(bus.ram());
             return bytes.toByteArray();
         } catch (IOException e) {
@@ -244,7 +250,7 @@ public final class Machine {
             DataInputStream in = new DataInputStream(new ByteArrayInputStream(snapshot));
             if (in.readInt() != MAGIC) throw new IllegalArgumentException("not a machine snapshot");
             int version = in.readInt();
-            if (version != VERSION && version != 2) throw new IllegalArgumentException("unsupported snapshot version " + version);
+            if (version < 2 || version > VERSION) throw new IllegalArgumentException("unsupported snapshot version " + version);
             String id = in.readUTF();
             if (!id.equals(arch.id())) throw new IllegalArgumentException("snapshot is for " + id + ", not " + arch.id());
             state = State.values()[in.readByte()];
@@ -254,7 +260,8 @@ public final class Machine {
             cpu.load(in);
             redstone.load(in);
             console.load(in);
-            hsm.load(in);
+            if (version >= 4) hsm.load(in);         // version 4 added the registers for giving the secret out
+            else hsm.loadLegacy(in);
             mpu.load(in);
             if (version >= 3) drive.load(in);       // version 2 is from before there was a drive
             else drive.reset();

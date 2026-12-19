@@ -160,6 +160,21 @@ int mc_check_password(const char *attempt) MC_LIB(mc_check_password);
  * MC_ values above. Returns 1 if it opened, 0 otherwise. */
 int mc_open_with_password(const char *attempt, int face) MC_LIB(mc_open_with_password);
 
+/* Copies the password itself into buf, at most max bytes of it, and returns how many
+ * bytes that was. Nothing is added to mark the end, as with mc_read.
+ *
+ * This is for a computer whose job is to hand over a password that opens something
+ * somewhere else: solve this one, and it prints the word to type at the other. A
+ * debugger's copy has no password, so there this returns 0, and so it does on a computer
+ * with none set. Only use it where giving the password out is the point: once your
+ * program has the password in its memory, it is no longer out of reach.
+ *
+ *     char word[33];
+ *     word[mc_read_password(word, 32)] = 0;
+ *     mc_printf("The code for the east gate is %s\n", word);
+ */
+unsigned mc_read_password(char *buf, unsigned max) MC_LIB(mc_read_password);
+
 
 /* ---- memory protection ---------------------------------------------------
  *
@@ -266,9 +281,12 @@ int memcmp(const void *a, const void *b, size_t n) MC_LIB(memcmp);      /* 0 if 
 
 /* Security module. */
 #define HSM_BUF    MC_REG16(0x50)   /* address of the attempt, a string ending in 0 */
-#define HSM_CTL    MC_REG8(0x52)    /* write 1: check it; write 2: check it and, if right, set HSM_FACE to 15 */
+#define HSM_CTL    MC_REG8(0x52)    /* write 1: check it; write 2: check it and, if right, set HSM_FACE to 15;
+                                     * write 3: copy the password into memory at HSM_BUF, at most HSM_LEN bytes */
 #define HSM_STATUS MC_REG8(0x53)    /* 1 if the last check matched (read only) */
 #define HSM_FACE   MC_REG8(0x54)    /* which face a write of 2 opens: an MC_ face value */
+#define HSM_LEN    MC_REG16(0x56)   /* the most bytes a write of 3 may store */
+#define HSM_CNT    MC_REG16(0x58)   /* how many bytes the last write of 3 stored (read only) */
 
 /* Memory protection. */
 #define MPU_PAGE MC_REG8(0x60)      /* which page MPU_PERM refers to */

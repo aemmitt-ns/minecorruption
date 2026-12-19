@@ -38,6 +38,13 @@ unsigned mc_gets(char *buf, unsigned max) {
     return count;
 }
 
+unsigned mc_read_password(char *buf, unsigned max) {
+    HSM_BUF = (unsigned)buf;
+    HSM_LEN = max;
+    HSM_CTL = 3;
+    return HSM_CNT;
+}
+
 int mc_disk_present(void) {
     return DISK_STATUS & 1;
 }

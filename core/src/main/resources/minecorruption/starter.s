@@ -2,7 +2,7 @@
 ; In the debugger, "help asm" explains the instructions.
 ;
 ; It asks for a word. The right one puts a signal on the back of the computer.
-; The helpers further down are yours to use: puts, read, gets, streq and checkpw.
+; The helpers further down are yours to use: puts, read, gets, streq, checkpw and readpw.
 
         .equ  BUF, 0x2000           ; typed text is kept here
         .equ  MAX, 0x20             ; the most characters to accept
@@ -86,6 +86,17 @@ sdiff:  clr   r15
 checkpw: mov  r15, &HSM_BUF
         mov.b #1, &HSM_CTL
         mov.b &HSM_STATUS, r15
+        ret
+
+; readpw: copy the password from the Password page into memory, to print it or pass
+; it on: for a computer that hands over the word that opens something somewhere else.
+;   r15 = where to put it, r14 = the most characters to accept
+; Afterwards r15 = how many arrived (none in a debugger's copy, which has no password).
+; As with read, nothing is added to mark the end.
+readpw: mov   r15, &HSM_BUF
+        mov   r14, &HSM_LEN
+        mov.b #3, &HSM_CTL
+        mov   &HSM_CNT, r15
         ret
 
         .org  0xfffe

@@ -90,7 +90,7 @@ scripts, and exits non-zero if any fail, so it can be used as a check before sha
   with a 0 added after them. The machine itself never adds one.
 - **Redstone**: `mc_redstone(face, level)`, `mc_redstone_in(face)`
 - **Random numbers**: `mc_random`, `mc_random_below`
-- **Security module**: `mc_check_password`, `mc_open_with_password`
+- **Security module**: `mc_check_password`, `mc_open_with_password`, `mc_read_password`
 - **Memory protection**: `mc_protect_pages`, `mc_protect_on`
 - **Disk drive**: `mc_disk_present`, `mc_disk_protected`, `mc_disk_read`, `mc_disk_write`
 - **Strings and memory**: `strlen`, `strcmp`, `strncmp`, `strcpy`, `strncpy`, `strcat`, `strchr`,

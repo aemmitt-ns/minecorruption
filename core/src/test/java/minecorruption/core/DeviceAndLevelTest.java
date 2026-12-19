@@ -273,6 +273,15 @@ class DeviceAndLevelTest {
         assertEquals(0x55, m.bus().read8(0x2004), "and nothing else is written after the typed bytes");
     }
 
+    @Test void theStartersReadpwHelperFetchesThePassword() {
+        Machine m = new Machine(ARCH, ARCH.assemble(starter().replace("start:  mov   #0x4400, sp\n",
+                "start:  mov   #0x4400, sp\n        mov   #0x3000, r15\n        mov   #16, r14\n        call  #readpw\n        mov   r15, r9\n")));
+        m.hsm().setSecret("lapis".getBytes(StandardCharsets.ISO_8859_1));
+        m.run(BIG);
+        assertEquals(5, m.cpu().register(9));
+        assertEquals("lapis", new String(m.bus().ram(), 0x3000, 5, StandardCharsets.ISO_8859_1));
+    }
+
     /** The change the starter's own comment describes: check against the Password page instead. */
     @Test void theStarterProgramsPasswordHelperAsksTheSecurityModule() {
         String swapped = starter().replace("        mov   #word, r14\n        call  #streq\n", "        call  #checkpw\n");
@@ -287,6 +296,51 @@ class DeviceAndLevelTest {
         assertEquals(0, m.redstone().output(RedstonePort.BACK));
         type(m, "lapis");
         assertEquals(15, m.redstone().output(RedstonePort.BACK));
+    }
+
+    // ---- the security module giving its secret out -------------------------------
+
+    static final String REVEAL = "mov #0x3000, &HSM_BUF\nmov #%d, &HSM_LEN\nmov.b #3, &HSM_CTL\nmov &HSM_CNT, r10\nbis #0x10, sr";
+
+    @Test void theModuleCopiesItsSecretIntoMemoryWhenAsked() {
+        Machine m = asm(String.format(REVEAL, 32));
+        m.hsm().setSecret("emerald".getBytes(StandardCharsets.ISO_8859_1));
+        for (int i = 0; i < 16; i++) m.bus().write8(0x3000 + i, 0x55);
+        m.run(BIG);
+        assertEquals(7, m.cpu().register(10));
+        assertEquals("emerald", new String(m.bus().ram(), 0x3000, 7, StandardCharsets.ISO_8859_1));
+        assertEquals(0x55, m.bus().read8(0x3007), "exactly the secret's bytes: nothing is added after them");
+    }
+
+    @Test void itGivesOutNoMoreThanTheProgramHasRoomFor() {
+        Machine m = asm(String.format(REVEAL, 3));
+        m.hsm().setSecret("emerald".getBytes(StandardCharsets.ISO_8859_1));
+        m.bus().write8(0x3003, 0x55);
+        m.run(BIG);
+        assertEquals(3, m.cpu().register(10));
+        assertEquals("eme", new String(m.bus().ram(), 0x3000, 3, StandardCharsets.ISO_8859_1));
+        assertEquals(0x55, m.bus().read8(0x3003));
+    }
+
+    @Test void aDebuggersCopyIsGivenNothing() {
+        Machine m = asm(String.format(REVEAL, 32));
+        m.hsm().setSecret("emerald".getBytes(StandardCharsets.ISO_8859_1));
+        for (Machine copy : new Machine[] {m.fresh(), m.mirror()}) {
+            copy.bus().write8(0x3000, 0x55);
+            copy.run(BIG);
+            assertEquals(0, copy.cpu().register(10), "a copy has no secret to give");
+            assertEquals(0x55, copy.bus().read8(0x3000));
+        }
+        Machine none = asm(String.format(REVEAL, 32));     // and neither has a computer with no password set
+        none.run(BIG);
+        assertEquals(0, none.cpu().register(10));
+    }
+
+    @Test void checkingStillWorksAsBefore() {
+        Machine m = asm("mov #word, &HSM_BUF\nmov.b #1, &HSM_CTL\nmov.b &HSM_STATUS, r10\nbis #0x10, sr\nword: .asciz \"emerald\"");
+        m.hsm().setSecret("emerald".getBytes(StandardCharsets.ISO_8859_1));
+        m.run(BIG);
+        assertEquals(1, m.cpu().register(10));
     }
 
     @Test void stationVaultOpensBothSidesForTheModulePassword() {

@@ -102,6 +102,8 @@ public final class Msp430Assembler {
         predefined.put("HSM_CTL", hsm + Hsm.CTL);
         predefined.put("HSM_STATUS", hsm + Hsm.STATUS);
         predefined.put("HSM_FACE", hsm + Hsm.FACE);
+        predefined.put("HSM_LEN", hsm + Hsm.LEN);
+        predefined.put("HSM_CNT", hsm + Hsm.CNT);
         predefined.put("MPU_PAGE", mpu + Mpu.PAGE);
         predefined.put("MPU_PERM", mpu + Mpu.PERM);
         predefined.put("MPU_CTL", mpu + Mpu.CTL);
