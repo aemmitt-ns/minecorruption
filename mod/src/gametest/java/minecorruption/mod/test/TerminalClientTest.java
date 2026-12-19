@@ -158,15 +158,15 @@ public class TerminalClientTest implements FabricClientGameTest {
         ctx.takeScreenshot("4-world-open");
 
         // The lock has been opened and its program has finished. A debugger starts a new run of the
-        // program all the same, at its first prompt; set to copy the computer as it stands, it shows it finished.
+        // program all the same, from power-on; set to copy the computer as it stands, it shows it finished.
         server.runCommand("item replace entity @p weapon.mainhand with minecorruption:debugger");
         ctx.waitTicks(5);
-        check(debuggerStatus(ctx, input).equals("waiting for input"), "a debugger should start a new run, not pick up the finished one");
+        check(debuggerStatus(ctx, input).equals("stopped"), "a debugger should start a new run from power-on, not pick up the finished one");
         server.runCommand("minecorruption debug 0 200 3 live");
         String asItStands = debuggerStatus(ctx, input);
         check(asItStands.equals("finished"), "set to live, a debugger should copy the computer as it stands: " + asItStands);
         server.runCommand("minecorruption debug 0 200 3 fresh");
-        check(debuggerStatus(ctx, input).equals("waiting for input"), "and set back, start a new run again");
+        check(debuggerStatus(ctx, input).equals("stopped"), "and set back, start a new run again");
         check(signal(server) == 15, "none of which touches the real computer");
         server.runCommand("item replace entity @p weapon.mainhand with minecraft:air");
         ctx.waitTicks(3);

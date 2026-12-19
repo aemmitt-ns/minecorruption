@@ -34,8 +34,8 @@ Type `help` at the prompt.
 - Right-click the computer for its terminal. Type a line and press Enter; `\xNN` enters a raw byte.
   The Reboot button restarts the computer at any time, including while it is waiting for input.
 - Right-click it holding the debugger for a debugger on a private copy of the machine.
-  Nothing done there reaches the real block. The copy is a new run of the same program, taken
-  to its first prompt, so it knows nothing the real computer has worked out or drawn at
+  Nothing done there reaches the real block. The copy is a new run of the same program, started
+  at power-on (`c` runs it, and `in <text>` runs it to its prompt and answers), so it knows nothing the real computer has worked out or drawn at
   random since it started. A computer's owner can switch that computer to hand over its
   present state instead (the editor's Debug button, or `/minecorruption debug <pos> live`),
   for when following the real run is the point.

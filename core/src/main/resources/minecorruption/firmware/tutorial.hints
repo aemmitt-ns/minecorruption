@@ -1,12 +1,12 @@
-You are looking at a copy of the lock, so nothing you do here can break
-anything. The lock is waiting for a password. Before answering, set a trap:
+You are looking at a copy of the lock, just switched on, so nothing you do
+here can break anything. It has not run yet. Before it does, set a trap:
 type   b check
 That makes the program stop when it reaches the part named "check", which
 is where it decides whether a password is right.
 ---
 Now give it any guess:   in hello
-The program runs and stops at check. The highlighted line in the code pane
-is the instruction it is about to run.
+The program runs to its prompt, takes your guess, and stops at check. The
+highlighted line in the code pane is the instruction it is about to run.
 ---
 Run one instruction: press F7, or type s. Registers that just changed turn
 yellow. That instruction was "mov #..., r14": it put an address into r14.

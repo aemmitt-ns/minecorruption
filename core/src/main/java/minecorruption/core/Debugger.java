@@ -34,7 +34,8 @@ public final class Debugger {
             mem [addr]           point the memory pane at an address (none: follow sp)
             code [addr]          point the code pane at an address (none: follow pc)
             dis [addr] [n]       disassemble n instructions (default 10, from pc)
-            in <text>            answer an input prompt (\\xNN for a raw byte)
+            in <text>            answer an input prompt (\\xNN for a raw byte);
+                                 a program still running is run up to its prompt first
             inhex <hex bytes>    answer an input prompt with raw bytes
             io                   show the redstone ports and the disk drive
             disk [offset]        hex dump what is on the disk in the drive
@@ -244,6 +245,18 @@ public final class Debugger {
     }
 
     private void input(byte[] data) {
+        // A program that has not reached its prompt yet is run up to it first, so that "in" means
+        // "give it this when it asks". If something else stops it on the way, nothing is given.
+        if (m.state() == Machine.State.RUNNING) {
+            Machine.Stop stop = m.run(runBudget);
+            if (stop != Machine.Stop.WAITING_INPUT) {
+                report(stop);
+                line(stop == Machine.Stop.BUDGET ? "it has not asked for input yet, so nothing was given"
+                        : "stopped before it asked for input, so nothing was given");
+                status();
+                return;
+            }
+        }
         m.syncWatches();
         m.provideInput(data);
         if (m.watchTriggered()) {           // the input itself landed on something being watched

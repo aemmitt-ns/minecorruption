@@ -125,7 +125,7 @@ Whoever places a computer owns it. Only an
 owner or an operator can open the editor on it, which also means only they can read its
 program's source. Anyone can use its terminal, and anyone can debug it: the debugger
 works on a private copy, so nothing done there affects the real computer. That copy is
-normally a new run of the program, which knows nothing the real one has stored since it
+normally a new run of the program from power-on, which knows nothing the real one has stored since it
 started (a number it rolled, say). `debug <pos> live` makes debuggers copy that computer's
 memory and registers as they stand instead; `fresh` puts it back.
 

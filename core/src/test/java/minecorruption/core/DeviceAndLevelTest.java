@@ -147,8 +147,7 @@ class DeviceAndLevelTest {
     @Test void tutorialHintsLeadToThePassword() {
         Firmware fw = ARCH.assemble(resource("tutorial.s")).withHints(Firmware.parseHints(resource("tutorial.hints")));
         assertEquals(5, fw.hints().size());
-        Debugger d = new Debugger(new Machine(ARCH, fw).mirror());
-        d.exec("c");                                       // as it is when the debugger opens: at the prompt
+        Debugger d = new Debugger(new Machine(ARCH, fw).fresh());       // as it is when the debugger opens: at power-on
         assertTrue(d.exec("hint").startsWith("hint 1 of 5:"));
         d.exec("b check");
         assertTrue(d.exec("hint").contains("in hello"));

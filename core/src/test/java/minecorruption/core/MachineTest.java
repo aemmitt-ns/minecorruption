@@ -534,4 +534,20 @@ class MachineTest {
         assertEquals(secret, mirror.bus().read8(0x2000) | mirror.bus().read8(0x2001) << 8, "a mirror, by contrast, has it all");
         assertEquals(0x1234, mirror.cpu().register(9));
     }
+
+    @Test void inRunsAProgramUpToItsPromptBeforeAnswering() {
+        Machine m = DeviceAndLevelTest.level("door");
+        Debugger d = new Debugger(m);
+        assertEquals(Machine.State.RUNNING, m.state());
+        String out = d.exec("in hunter2");
+        assertTrue(out.contains("[redstone back = 15]"), out);
+
+        m.reset();
+        d.exec("b check");
+        d.exec("b puts");                               // on the way to the prompt
+        out = d.exec("in hunter2");
+        assertTrue(out.contains("nothing was given"), out);
+        assertEquals(Machine.State.RUNNING, m.state());
+        assertEquals(0, m.redstone().output(RedstonePort.BACK));
+    }
 }

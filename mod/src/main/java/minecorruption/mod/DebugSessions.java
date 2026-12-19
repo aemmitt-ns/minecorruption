@@ -37,18 +37,13 @@ public final class DebugSessions {
         debugger.setRunBudget(STEPS_PER_COMMAND);
         BlockPos pos = computer.getBlockPos();
         SESSIONS.put(player.getUUID(), new Session(pos, debugger));
-        String banner;
-        if (asItStands) {
-            banner = "mirroring device to debugger for local analysis... done.\n"
-                    + "this is a copy of the device as it stands: nothing you do here reaches the real one.\n"
-                    + "type help for commands.\n\n" + debugger.describe();
-        } else {
-            // run it to where a player would meet it: its first prompt, or wherever it stops by itself
-            String ran = debugger.exec("c");
-            banner = "starting a copy of this device's program for local analysis... done.\n"
-                    + "this is a new run: it shares nothing with the real device, and nothing you do here reaches it.\n"
-                    + "it has run to its first stop; reset starts it from power-on. type help for commands.\n\n" + ran;
-        }
+        String banner = (asItStands
+                ? "mirroring device to debugger for local analysis... done.\n"
+                        + "this is a copy of the device as it stands: nothing you do here reaches the real one.\n"
+                : "starting a copy of this device's program for local analysis... done.\n"
+                        + "this is a new run, from power-on: it shares nothing with the real device, and nothing you do here reaches it.\n"
+                        + "c runs it; s steps through it.\n")
+                + "type help for commands.\n\n" + debugger.describe();
         if (!ModClients.hasMod(player)) {
             VanillaUi.openDebugger(player, pos, "debugger: " + computer.title(), banner, debugger);
             return;
