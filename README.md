@@ -6,6 +6,22 @@ firmware on an emulated CPU, wired to redstone.
 Two modules: `core/` is the machine (plain Java, no Minecraft code) and `mod/` is the
 Fabric mod for Minecraft 26.4 built on it.
 
+## Installing
+
+Releases are on the project's [GitHub releases page](https://github.com/aemmitt-ns/minecorruption/releases).
+
+- **To play with the full screens and write programs**: Minecraft 26.4 with
+  [Fabric](https://fabricmc.net/use/installer/), and in your `mods` folder the
+  Minecorruption jar from the release and [Fabric API](https://modrinth.com/mod/fabric-api)
+  for 26.4.
+- **To join a server without installing anything**: connect with plain Minecraft 26.4. You
+  can use every computer's terminal and debugger; writing programs needs the mod.
+- **To run a server**: see [docs/SERVER.md](docs/SERVER.md).
+
+A release is made by pushing a tag: set `mod_version` in `gradle.properties`, commit, then
+`git tag v<version>` and push the tag. GitHub builds the mod and the resource pack and
+attaches both (`.github/workflows/release.yml`).
+
 ## Build, test, run
 
 `java` is not on the PATH on this machine, so point `JAVA_HOME` at the Homebrew JDK 25 first:

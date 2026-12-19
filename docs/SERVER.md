@@ -9,8 +9,8 @@ write programs.
 - **Minecraft 26.4**, as a **Fabric** server (Fabric Loader 0.20.1 or newer), on **Java 25**.
 - In the server's `mods` folder:
   - **Fabric API** for 26.4
-  - **the Minecorruption jar**, built with `./gradlew :mod:build` (it appears in
-    `mod/build/libs/`). The emulator and Polymer, the library that lets clients without
+  - **the Minecorruption jar**, from the project's GitHub releases page, or built with
+    `./gradlew :mod:build` (it appears in `mod/build/libs/`). The emulator and Polymer, the library that lets clients without
     the mod join, are inside it; there is nothing else to install.
 
 Players who want the full experience put the same two jars in their own `mods` folder.

@@ -1,0 +1,70 @@
+# Builds the mod and publishes it as a GitHub release.
+#
+# To make a release: set mod_version in gradle.properties, commit, then push a tag that
+# matches it with a "v" in front:
+#
+#     git tag v0.1.0 && git push origin v0.1.0
+#
+# The release gets two files: the mod jar (for a server's or a player's mods folder) and the
+# resource pack (for a server to offer players who do not have the mod).
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Check that the tag matches the version in gradle.properties
+        run: |
+          version=$(sed -n 's/^mod_version=//p' gradle.properties)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "The tag is $GITHUB_REF_NAME but gradle.properties says mod_version=$version." >&2
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "MINECRAFT=$(sed -n 's/^minecraft_version=//p' gradle.properties)" >> "$GITHUB_ENV"
+          echo "FABRIC_API=$(sed -n 's/^fabric_api_version=//p' gradle.properties)" >> "$GITHUB_ENV"
+          echo "LOADER=$(sed -n 's/^loader_version=//p' gradle.properties)" >> "$GITHUB_ENV"
+
+      # Runs the emulator's unit tests as part of the build. The in-game play-throughs need a
+      # screen and are not run here.
+      - name: Build
+        run: ./gradlew :core:test :mod:build --no-daemon
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          jar=mod/build/libs/minecorruption-$VERSION.jar
+          pack=mod/build/libs/minecorruption-resource-pack.zip
+          sha1=$(sha1sum "$pack" | cut -d' ' -f1)
+          cat > notes.md <<NOTES
+          ## Installing
+
+          **To play with the full screens and write programs**, you need Minecraft $MINECRAFT with [Fabric](https://fabricmc.net/use/installer/) (loader $LOADER or newer). Put these two files in your \`mods\` folder:
+
+          - \`minecorruption-$VERSION.jar\`, below
+          - [Fabric API](https://modrinth.com/mod/fabric-api) for $MINECRAFT ($FABRIC_API or newer)
+
+          **To join a server without installing anything**, just connect with plain Minecraft $MINECRAFT. You can use every computer's terminal and debugger; writing programs needs the mod.
+
+          **To run a server**, see [docs/SERVER.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/SERVER.md). The resource pack below is for \`server.properties\`:
+
+              resource-pack=https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/minecorruption-resource-pack.zip
+              resource-pack-sha1=$sha1
+          NOTES
+          sed -i 's/^          //' notes.md
+          gh release create "$GITHUB_REF_NAME" "$jar" "$pack" --title "Minecorruption $VERSION" --notes-file notes.md
