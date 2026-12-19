@@ -80,7 +80,7 @@ public final class ComputerBlockEntity extends BlockEntity {
             if (source != null) {
                 try {
                     Architecture arch = Architectures.get(SOURCE_ARCH);
-                    machine = new Machine(arch, arch.assemble(source).withHints(Firmware.parseHints(sourceHints)));
+                    machine = new Machine(arch, withHintsPage(build(source), sourceHints));
                 } catch (RuntimeException e) {      // it assembled when it was saved, so this means the assembler changed
                     Minecorruption.LOG.warn("Stored program at {} no longer assembles: {}", worldPosition, e.getMessage());
                     return null;
@@ -127,7 +127,22 @@ public final class ComputerBlockEntity extends BlockEntity {
     // ---- ownership and the in-game editor --------------------------------------
 
     private static final String SOURCE_ARCH = "msp430";
-    public static final int MAX_SOURCE = 24_000, MAX_HINTS = 4_000, MAX_SECRET = 64;
+    /** Room for a compiled program pasted in as hex, names and all, as well as for assembly typed by hand. */
+    public static final int MAX_SOURCE = 64_000, MAX_HINTS = 4_000, MAX_SECRET = 64;
+
+    /**
+     * What the editor holds, as a program. It is either assembly, or a program compiled
+     * elsewhere and pasted in as Intel HEX (what {@code ./mc copy} puts on the clipboard), which
+     * brings its own names and hints with it. HEX lines start with a colon; assembly never does.
+     */
+    private static Firmware build(String text) {
+        return text.stripLeading().startsWith(":") ? minecorruption.core.IntelHex.parse(text) : Architectures.get(SOURCE_ARCH).assemble(text);
+    }
+
+    /** Hints typed on the editor's Hints page replace any that came with the program; an empty page leaves those be. */
+    private static Firmware withHintsPage(Firmware firmware, String page) {
+        return page.isBlank() ? firmware : firmware.withHints(Firmware.parseHints(page));
+    }
 
     /** A starting point for someone writing their first program: a working lock, and the helpers most programs need. */
     private static final String TEMPLATE = starter();
@@ -218,24 +233,28 @@ public final class ComputerBlockEntity extends BlockEntity {
         }
         if (!hasVector) {
             ServerPlayNetworking.send(player, new Net.EditorResult(worldPosition, false, 0,
-                    "Nothing says where to start. End with:  .org 0xfffe  and  .word start"));
+                    text.stripLeading().startsWith(":") ? "That compiled program has no reset vector, so nothing says where it starts."
+                            : "Nothing says where to start. End with:  .org 0xfffe  and  .word start"));
             return;
         }
         source = text;
         sourceHints = hints;
         secret = password;
         restart();
-        ServerPlayNetworking.send(player, new Net.EditorResult(worldPosition, true, 0, "Assembled " + size + " bytes and started."));
+        boolean compiled = text.stripLeading().startsWith(":");
+        ServerPlayNetworking.send(player, new Net.EditorResult(worldPosition, true, 0, compiled
+                ? "Installed a compiled program: " + size + " bytes, " + built.symbols().size() + " names. Started."
+                : "Assembled " + size + " bytes and started."));
     }
 
     /** Assembles a program from the editor; on a mistake, tells the editor where and returns null. */
     private Firmware assemble(ServerPlayer player, String text) {
         try {
-            return Architectures.get(SOURCE_ARCH).assemble(text);
+            return build(text);
         } catch (Msp430Assembler.AsmException e) {
             ServerPlayNetworking.send(player, new Net.EditorResult(worldPosition, false, e.line(), e.getMessage().lines().findFirst().orElse("error")));
         } catch (RuntimeException e) {
-            ServerPlayNetworking.send(player, new Net.EditorResult(worldPosition, false, 0, "Could not assemble: " + e.getMessage()));
+            ServerPlayNetworking.send(player, new Net.EditorResult(worldPosition, false, 0, (text.stripLeading().startsWith(":") ? "Could not read that compiled program: " : "Could not assemble: ") + e.getMessage()));
         }
         return null;
     }

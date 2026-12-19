@@ -7,6 +7,7 @@
 #   ./mc debug NAME        open it in the debugger
 #   ./mc test [NAME...]    run each level's .test scripts
 #   ./mc list              list the levels
+#   ./mc copy NAME         put the built level on the clipboard, to paste into the in-game editor
 #   ./mc ship NAME...      copy built levels into the mod, so the next mod build includes them
 #   ./mc unship NAME...    take shipped levels back out of the mod (their source is kept)
 #   ./mc pack [NAME...]    make a datapack of levels, to drop into a world without rebuilding the mod
@@ -98,6 +99,13 @@ build_one() {
         }' > "$out/$name.src"
     rm -f "$out/$name.hints"
     [ -f "$dir/$name.hints" ] && cp "$dir/$name.hints" "$out/$name.hints"
+    # The .hex file is the whole level in one: after its records come the names and the hints,
+    # on lines the mod reads and other tools skip. It is what ./mc copy hands to the in-game editor.
+    {
+        echo "; $name: names for the debugger, then hints. Made by ./mc build."
+        sed 's/^/;sym /' "$out/$name.sym"
+        [ -f "$out/$name.hints" ] && sed 's/^/;hint /' "$out/$name.hints"
+    } >> "$out/$name.hex"
     "$GCC_BIN/msp430-elf-size" "$out/$name.elf" | tail -1 | awk -v n="$name" '{printf "built %s: %d bytes of code, %d of data\n", n, $1, $2 + $3}'
 }
 
@@ -165,6 +173,19 @@ ship)
         [ -f "$OUT/$n/$n.hints" ] && cp "$OUT/$n/$n.hints" "$SHIPPED/"
         echo "shipped $n: the mod will include it as minecorruption:$n next time it is built"
     done
+    ;;
+copy)
+    # the built level on the clipboard, to paste into the in-game editor and install
+    [ $# -eq 1 ] || die "usage: ./mc copy NAME"
+    build_one "$1" > /dev/null
+    hex=$OUT/$1/$1.hex
+    if command -v pbcopy > /dev/null 2>&1; then pbcopy < "$hex"
+    elif command -v wl-copy > /dev/null 2>&1; then wl-copy < "$hex"
+    elif command -v xclip > /dev/null 2>&1; then xclip -selection clipboard < "$hex"
+    elif command -v clip.exe > /dev/null 2>&1; then clip.exe < "$hex"
+    else die "no clipboard tool found; the file to paste is $hex"
+    fi
+    echo "copied $1 ($(wc -c < "$hex" | tr -d ' ') characters): in the game, open the editor on a computer, paste, and Install"
     ;;
 unship)
     # the reverse of ship: take a level back out of the mod. Its source in firmware-c/levels stays.

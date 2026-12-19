@@ -100,6 +100,44 @@ public class EditorTest implements FabricClientGameTest {
         ctx.waitTicks(10);
         check(top(server) == 9, "the right word should put signal 9 on the top face, got " + top(server));
 
+        // a program compiled elsewhere is pasted in as hex, with its names and hints in the same text
+        input.lookAt(COMPUTER);
+        ctx.waitTicks(2);
+        input.pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+        ctx.waitForScreen(EditorScreen.class);
+        ctx.waitTicks(5);
+        String compiled = hex(PROGRAM) + ";sym 00004400 T begin\n;sym 00002000 B answer\n;hint It came as hex.\n;hint ---\n;hint Names came with it.\n";
+        ctx.runOnClient(c -> {
+            editor(c).setText(0, compiled);
+            editor(c).setText(1, "");
+        });
+        click(ctx, input, "Install");
+        ctx.waitTicks(15);
+        check(!ctx.computeOnClient(c -> editor(c).statusIsError()) && status(ctx).startsWith("Installed a compiled program") && status(ctx).contains("2 names"),
+                "a pasted compiled program should install: " + status(ctx));
+        check(server.computeOnServer(s -> computer(s).machine().firmware().symbols().get("begin")) == 0x4400, "its names should reach the debugger");
+        check(server.computeOnServer(s -> computer(s).machine().firmware().hints()).equals(java.util.List.of("It came as hex.", "Names came with it.")),
+                "and its hints, when the Hints page is left empty");
+        server.runOnServer(s -> computer(s).machine().provideInput("open".getBytes()));
+        ctx.waitTicks(10);
+        check(top(server) == 9, "and it should run like the same program assembled here");
+        ctx.runOnClient(c -> editor(c).setText(0, ":this is not hex\n"));
+        click(ctx, input, "Install");
+        ctx.waitTicks(15);
+        check(ctx.computeOnClient(c -> editor(c).statusIsError()) && status(ctx).contains("compiled program"), "bad hex should be refused, and say so: " + status(ctx));
+        check(top(server) == 9, "leaving the computer as it was");
+        // back to the assembly, for what follows
+        ctx.runOnClient(c -> {
+            editor(c).setText(0, PROGRAM);
+            editor(c).setText(1, "It wants a word.\n---\nThe word is open.");
+        });
+        click(ctx, input, "Install");
+        ctx.waitTicks(15);
+        click(ctx, input, "Close");
+        ctx.waitTicks(5);
+        server.runOnServer(s -> computer(s).machine().provideInput("open".getBytes()));
+        ctx.waitTicks(10);
+
         // reopening the editor shows what was installed
         input.lookAt(COMPUTER);
         ctx.waitTicks(2);
@@ -204,6 +242,23 @@ public class EditorTest implements FabricClientGameTest {
         check(saved != null && saved.ownerName().equals("Tester"), "the claimed plot should survive a reload: " + saved);
         input.resizeWindow(854, 480);
         world.close();
+    }
+
+    /** A program as Intel HEX, the way a compiler's tools would write it out. */
+    private static String hex(String assembly) {
+        StringBuilder out = new StringBuilder();
+        for (var segment : minecorruption.core.Architectures.get("msp430").assemble(assembly).segments()) {
+            for (int at = 0; at < segment.data().length; at += 16) {
+                int n = Math.min(16, segment.data().length - at), address = segment.address() + at, sum = n + (address >> 8) + (address & 0xFF);
+                StringBuilder record = new StringBuilder(String.format(":%02X%04X00", n, address));
+                for (int i = 0; i < n; i++) {
+                    record.append(String.format("%02X", segment.data()[at + i] & 0xFF));
+                    sum += segment.data()[at + i] & 0xFF;
+                }
+                out.append(record).append(String.format("%02X", -sum & 0xFF)).append('\n');
+            }
+        }
+        return out + ":00000001FF\n";
     }
 
     private static EditorScreen editor(net.minecraft.client.Minecraft client) {

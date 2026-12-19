@@ -5,17 +5,37 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
-/** Reads Intel HEX, which is what {@code objcopy -O ihex} produces from a compiled ELF. */
+/**
+ * Reads Intel HEX, which is what {@code objcopy -O ihex} produces from a compiled ELF.
+ * <p>
+ * A file may carry what the debugger wants to know about the program as well, so that one
+ * file is the whole level. Lines starting with a semicolon are not HEX records, and two
+ * kinds mean something here ({@code ./mc build} writes them after the records):
+ * <pre>
+ *   ;sym 00004400 T main        a name, as nm prints it: address, type, name
+ *   ;hint Look at check.        a line of a hint; ";hint ---" starts the next hint
+ * </pre>
+ * Any other line starting with a semicolon is a comment.
+ */
 public final class IntelHex {
     private IntelHex() {}
 
     public static Firmware parse(String text) {
         List<Firmware.Segment> segments = new ArrayList<>();
+        StringBuilder symbols = new StringBuilder(), hints = new StringBuilder();
+        boolean ended = false;
         int upper = 0, lineNo = 0;
         for (String raw : text.split("\\R")) {
             lineNo++;
             String line = raw.trim();
             if (line.isEmpty()) continue;
+            if (line.charAt(0) == ';') {
+                if (line.startsWith(";sym ")) symbols.append(line, 5, line.length()).append('\n');
+                else if (line.equals(";hint")) hints.append('\n');
+                else if (line.startsWith(";hint ")) hints.append(raw.stripLeading().substring(6)).append('\n');
+                continue;
+            }
+            if (ended) continue;                // whatever follows the end-of-file record is not ours to judge
             if (line.charAt(0) != ':' || line.length() < 11 || line.length() % 2 == 0) {
                 throw new IllegalArgumentException("line " + lineNo + ": not an Intel HEX record");
             }
@@ -32,12 +52,12 @@ public final class IntelHex {
             byte[] data = Arrays.copyOfRange(b, 4, 4 + len);
             switch (b[3] & 0xFF) {
                 case 0 -> segments.add(new Firmware.Segment(upper + addr, data));
-                case 1 -> { return new Firmware(segments, Map.of()); }
+                case 1 -> ended = true;
                 case 2 -> upper = ((data[0] & 0xFF) << 8 | (data[1] & 0xFF)) << 4;
                 case 4 -> upper = ((data[0] & 0xFF) << 8 | (data[1] & 0xFF)) << 16;
                 default -> {}   // start-address records: the reset vector decides where we start
             }
         }
-        return new Firmware(segments, Map.of());
+        return new Firmware(segments, Firmware.parseSymbols(symbols.toString())).withHints(Firmware.parseHints(hints.toString()));
     }
 }

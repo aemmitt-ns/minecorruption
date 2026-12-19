@@ -3,6 +3,7 @@ package minecorruption.core;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -650,5 +651,31 @@ class MachineTest {
         assertEquals("asked to reboot", d.view(4, 1).status());
         d.exec("reset");
         assertEquals(Machine.State.RUNNING, d.machine().state());
+    }
+
+    @Test void aHexFileCanCarryItsOwnNamesAndHints() {
+        String hex = """
+                :044400003140004403
+                :02FFFE000044BD
+                :00000001FF
+                ; names for the debugger
+                ;sym 00004400 T main
+                ;sym 00004404 t .Loc.3
+                ;sym 00002000 B counter
+                ;hint Start at main.
+                ;hint   It sets the stack pointer.
+                ;hint ---
+                ;hint Then nothing.
+                :this line is after the end and is nobody's business
+                """;
+        Firmware fw = IntelHex.parse(hex);
+        assertEquals(2, fw.segments().size());
+        assertEquals(0x4400, fw.symbols().get("main"));
+        assertEquals(0x2000, fw.symbols().get("counter"));
+        assertTrue(!fw.symbols().containsKey(".Loc.3"), "compiler-internal names are left out, as from a .sym file");
+        assertEquals(java.util.List.of("Start at main.\n  It sets the stack pointer.", "Then nothing."), fw.hints());
+        Firmware plain = IntelHex.parse(":044400003140004403\n:02FFFE000044BD\n:00000001FF\n");
+        assertTrue(plain.symbols().isEmpty() && plain.hints().isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> IntelHex.parse("mov #1, r15\n"));
     }
 }

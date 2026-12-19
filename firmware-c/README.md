@@ -3,8 +3,14 @@
 Everything for writing a lock's program in C on your own computer, trying it in the
 emulator and debugger from the command line, and getting it into the game.
 
-You need TI's msp430-gcc ("toolchain only" download) unpacked as `msp430-gcc/` at the top
-of the project, and a JDK. If either lives elsewhere, set `MSP430_GCC` or `JAVA_HOME`.
+You need two things:
+
+- **TI's MSP430 compiler.** Get it from
+  <https://www.ti.com/tool/MSP430-GCC-OPENSOURCE#downloads> and choose the **toolchain
+  only** download for your system, not the full installer (the installer is a much larger
+  package and is not needed). Unpack it and either name the folder `msp430-gcc` at the top
+  of this project, or set `MSP430_GCC` to wherever you put it.
+- **A JDK**, version 21 or newer, to run the emulator. If `java` is not found, set `JAVA_HOME`.
 
 ## The loop
 
@@ -132,6 +138,30 @@ steps, so the disassembly stops matching the C line for line.
 which is the quickest way to see what a player will be looking at.
 
 ## Getting a level into the game
+
+### As a player: paste it into the editor
+
+This needs no access to the server, only a computer in the game that is yours.
+
+    ./mc copy mylock
+
+builds the level and puts it on your clipboard. In the game, hold the Programmer and
+right-click your computer to open the editor, paste (replacing whatever is on the Source
+page), and press Install. The status line answers "Installed a compiled program" with its
+size and how many names came with it.
+
+What is pasted is the level as one piece of text: the compiled program as Intel HEX,
+followed by the names for the debugger and your hints, on lines starting with a
+semicolon. `./mc build` writes exactly that to `build/firmware-c/mylock/mylock.hex`, so
+you can also open that file and copy it yourself. Your C source is not in it, and never
+leaves your machine: anyone debugging the level sees the assembly and the names, as they
+would for any other.
+
+A computer holds up to 64,000 characters of this, which is a program of roughly 20 KB.
+If you type anything on the editor's Hints page it replaces the hints that came with the
+program; leave the page empty to use those.
+
+### As the server's operator
 
 Two ways:
 

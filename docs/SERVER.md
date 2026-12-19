@@ -252,7 +252,10 @@ After a `/reload`, computers whose firmware changed restart on the new version. 
 carry on exactly where they were.
 
 Levels written in the in-game editor are stored in the computer block itself and need no
-datapack.
+datapack. That includes levels players write in C: they compile on their own
+machine and paste the result into the editor (the C kit's README has the steps, and a link
+to the compiler). The server never runs a compiler, and what they paste is only a program
+for the emulated computer, so it can do no more than any other program there.
 
 ## Backups
 

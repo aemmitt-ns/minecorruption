@@ -76,6 +76,8 @@ Type `help` at the prompt.
   started afresh. This holds in creative mode too, where a block normally drops nothing.
   The item keeps its owner: someone else can carry it and set it down, but cannot open its
   program, and their game is never sent what is inside. The disk drops separately.
+- The editor also takes a program compiled outside the game: paste it in as Intel HEX and
+  Install. That is how players write levels in C; see [firmware-c/README.md](firmware-c/README.md).
 - Whoever places a computer owns it. Only the owner, or an operator, can open the editor on
   it (and so read its source). Anyone can use its terminal or debug it.
 - Using the **Programmer** on your own plot stake reboots every computer in the plot: all the
