@@ -104,7 +104,9 @@ top and bottom. Everything about a computer is saved with the world.
 
 For running a server (what to install, recipes, plots and what they protect against,
 supply chests, adding levels, and the operator commands) see [docs/SERVER.md](docs/SERVER.md).
-For the registers a program uses, see [The machine](#the-machine-msp430) below.
+If you are writing challenges, [docs/CHALLENGE_DEV.md](docs/CHALLENGE_DEV.md) is the full
+reference: the machine, every device register and what it means for a design, and the
+assembly and C interfaces.
 
 ### Trying it without the mod
 

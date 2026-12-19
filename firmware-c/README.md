@@ -1,7 +1,9 @@
 # Writing levels in C
 
 Everything for writing a lock's program in C on your own computer, trying it in the
-emulator and debugger from the command line, and getting it into the game.
+emulator and debugger from the command line, and getting it into the game. This file is
+about the tools; for the machine itself, its device registers and the full list of
+library functions, see [docs/CHALLENGE_DEV.md](../docs/CHALLENGE_DEV.md).
 
 You need two things:
 
