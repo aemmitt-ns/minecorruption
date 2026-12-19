@@ -83,7 +83,7 @@ Type `help` at the prompt.
 - **Supply chests**: an operator marks a chest with `/minecorruption supply add <pos>`, and
   everyone who opens it gets a fresh copy of its contents. For handing new arrivals their
   computer, debugger, programmer and stake.
-- **Plot Stake**: plant one to claim the 24 by 24 blocks around it, bottom of the world to the
+- **Plot Stake**: plant one to claim the 32 by 32 blocks around it, bottom of the world to the
   top. In a plot only its owner and operators can break or place blocks, open containers or
   edit signs. Visitors can still walk in and use doors, buttons, levers and computers.
   Explosions do not damage plots, and pistons, flowing water and lava, fire and dispensers

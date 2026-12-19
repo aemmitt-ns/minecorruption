@@ -158,7 +158,7 @@ Operators can also `/give @s minecorruption:computer` (`debugger`, `programmer`,
 
 ## Plots
 
-A player plants a **Plot Stake** to claim the 24 by 24 blocks around it, from the bottom
+A player plants a **Plot Stake** to claim the 32 by 32 blocks around it, from the bottom
 of the world to the top. Breaking the stake gives the plot up.
 
 Inside someone else's plot a visitor can walk, look, and use what is there to be used:
@@ -174,7 +174,9 @@ anything else. From outside a plot, none of these can reach in:
 Not covered: mobs that move blocks (endermen), minecarts and other entities crossing the
 edge, and plants growing across it. Operators can always build anywhere.
 
-Each player may hold one plot by default.
+Each player may hold one plot by default. A plot keeps the size it was claimed at: plots
+staked before the size became 32 by 32 are still 24 by 24 until their stake is broken and
+planted again.
 
     /minecorruption plots list             the plots in this dimension
     /minecorruption plots limit <count>    how many each player may hold

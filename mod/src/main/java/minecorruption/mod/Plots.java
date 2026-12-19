@@ -18,7 +18,7 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  */
 public final class Plots extends SavedData {
     /** Blocks from the stake to the plot's edge on the low side; the plot is twice this across. */
-    public static final int REACH = 12;
+    public static final int REACH = 16;
     public static final int DEFAULT_LIMIT = 1;
 
     public record Plot(UUID owner, String ownerName, BlockPos stake, int minX, int minZ, int maxX, int maxZ) {

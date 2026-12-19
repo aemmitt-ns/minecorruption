@@ -118,9 +118,9 @@ public class ServerRulesTest implements FabricClientGameTest {
             // the plot's owner uses the Programmer on the stake to restart every computer in the plot
             server.runOnServer(s -> {
                 var player = s.getPlayerList().getPlayers().get(0);
-                check(Plots.of(s.overworld()).claim(s, player.getUUID(), "Tester", new BlockPos(130, 200, 100), true) == null, "the test plot should be claimed");
+                check(Plots.of(s.overworld()).claim(s, player.getUUID(), "Tester", new BlockPos(132, 200, 100), true) == null, "the test plot should be claimed");
             });
-            server.runCommand("setblock 130 200 100 minecorruption:plot_stake");
+            server.runCommand("setblock 132 200 100 minecorruption:plot_stake");
             server.runCommand("setblock 126 200 102 minecorruption:computer[facing=north]");
             server.runCommand("minecorruption flash 126 200 102 minecorruption:door");
             ctx.waitTicks(10);
@@ -131,7 +131,7 @@ public class ServerRulesTest implements FabricClientGameTest {
                     "the door lock should be open and finished");
             server.runCommand("item replace entity @p weapon.mainhand with minecorruption:programmer");
             ctx.waitTicks(5);
-            ctx.getInput().lookAt(new BlockPos(130, 200, 100));
+            ctx.getInput().lookAt(new BlockPos(132, 200, 100));
             ctx.waitTicks(2);
             ctx.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT);
             ctx.waitTicks(10);
