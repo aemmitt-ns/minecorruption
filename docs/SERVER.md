@@ -65,6 +65,43 @@ look the same as always, with one exception: a note block under a player's head,
 notes 1 to 12, will look like a computer to players with the pack. The plot stake is still
 shown as an end rod.
 
+## A recommended setup
+
+For a server where people both play the challenges and build their own, survival mode
+with a supply chest works better than creative. In creative, anyone could fly past a
+challenge, traps would do nothing, and everything outside a plot could be griefed with
+unlimited lava and TNT. In survival, traps have consequences, nobody can dig or pillar
+their way through your plot, and the supply chest spares builders from gathering
+materials. (Adventure mode is no good here: its players cannot place blocks, so they
+could not build.)
+
+In `server.properties`:
+
+    gamemode=survival
+    force-gamemode=true
+    difficulty=peaceful
+    spawn-protection=0
+
+Peaceful keeps hostile mobs out of the challenge rooms and does away with hunger; traps,
+falls and lava still hurt. Then, once, as an operator in the game:
+
+    /gamerule keep_inventory true
+
+so that dying to a trap costs a walk back, not someone's Programmer and disks. If you
+would rather keep a harder difficulty, `/gamerule spawn_monsters false` keeps the mobs
+away instead.
+
+Commands stay with operators whatever the game mode: make yourself one from the server
+console with `op <your name>`, and nobody else can run any of the commands in this guide.
+
+Two things to design around:
+
+- A visitor cannot build inside your plot, but can stack a tower just outside it and jump
+  across. Leave a wide margin between a building and the edge of its plot, or have a
+  computer confirm that someone has reached the goal rather than relying on where they
+  stand.
+- The supply chest is unlimited, so blocks are unlimited everywhere that is not a plot.
+
 ## Settings worth a look
 
 In `server.properties`:
@@ -72,7 +109,7 @@ In `server.properties`:
 | Setting | Suggestion | Why |
 |---|---|---|
 | `spawn-protection` | `0`, or build the levels outside it | inside spawn protection, only operators can press buttons, flip levers or use computers |
-| `gamemode` | `survival` or `adventure` | plots protect builds either way; adventure also stops digging everywhere else |
+| `gamemode` | `survival` | see above; adventure stops visitors digging, but also stops anyone building |
 | `enforce-secure-profile` | your choice | nothing in the mod depends on it |
 
 A player's programs run on the server: 2000 instructions per computer per tick while a
@@ -101,7 +138,10 @@ supply chest:
 
 Everyone who opens it from then on gets a fresh copy of what is in it and takes what they
 like; the chest itself never empties. Marking an empty chest fills it with a starting
-kit: eight computers, a debugger, a programmer, a plot stake and two disks. To hand out
+kit: computers, a debugger, a programmer, a plot stake and disks, then redstone parts
+(dust, repeaters, comparators, levers, buttons, iron doors, lamps, pistons, observers)
+and plain building blocks (smooth stone, stone bricks, planks, glass, torches, ladders,
+signs). To hand out
 something else, sneak while opening it (operators only), which opens the real chest, and
 arrange it as you want. A double chest counts as one. Only operators can break a supply
 chest, and it stays open to everyone even inside a plot.

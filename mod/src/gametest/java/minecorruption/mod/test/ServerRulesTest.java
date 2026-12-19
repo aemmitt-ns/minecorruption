@@ -163,7 +163,8 @@ public class ServerRulesTest implements FabricClientGameTest {
                     menu.getContainer().clearContent();         // take the lot
                     return all.toString();
                 });
-                check(got.equals("computerx8 debuggerx1 programmerx1 plot_stakex1 diskx1 diskx1 "), "visit " + visit + ": a supply chest should hand out the full kit, gave: " + got);
+                check(got.startsWith("computerx8 debuggerx1 programmerx1 plot_stakex1 diskx1 diskx1 redstonex64 ") && got.contains("iron_doorx4") && got.endsWith("oak_signx8 ")
+                        && got.trim().split(" ").length == 27, "visit " + visit + ": a supply chest should hand out the full kit, gave: " + got);
                 if (visit == 0) ctx.takeScreenshot("r2-supply-chest");
                 ctx.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
                 ctx.waitTicks(5);

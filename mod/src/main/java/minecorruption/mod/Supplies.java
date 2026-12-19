@@ -18,6 +18,7 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
@@ -57,10 +58,21 @@ public final class Supplies extends SavedData {
         return chests.contains(pos);
     }
 
-    /** What an operator gets in an empty chest they mark: enough to start with. */
+    /**
+     * What an operator gets in an empty chest they mark: the mod's own things, then enough redstone
+     * parts and plain building blocks to make a challenge without going mining. One chest's worth.
+     */
     static List<ItemStack> starterKit() {
-        return List.of(new ItemStack(ModContent.COMPUTER_ITEM, 8), new ItemStack(ModContent.DEBUGGER), new ItemStack(ModContent.PROGRAMMER),
-                new ItemStack(ModContent.PLOT_STAKE_ITEM), new ItemStack(ModContent.DISK), new ItemStack(ModContent.DISK));
+        List<ItemStack> kit = new ArrayList<>(List.of(new ItemStack(ModContent.COMPUTER_ITEM, 8), new ItemStack(ModContent.DEBUGGER),
+                new ItemStack(ModContent.PROGRAMMER), new ItemStack(ModContent.PLOT_STAKE_ITEM), new ItemStack(ModContent.DISK), new ItemStack(ModContent.DISK)));
+        Object[][] vanilla = {
+                {Items.REDSTONE, 64}, {Items.REPEATER, 16}, {Items.COMPARATOR, 8}, {Items.REDSTONE_TORCH, 16}, {Items.REDSTONE_BLOCK, 8},
+                {Items.LEVER, 8}, {Items.STONE_BUTTON, 8}, {Items.STONE_PRESSURE_PLATE, 8}, {Items.IRON_DOOR, 4}, {Items.IRON_TRAPDOOR, 4},
+                {Items.REDSTONE_LAMP, 16}, {Items.PISTON, 8}, {Items.STICKY_PISTON, 8}, {Items.OBSERVER, 8},
+                {Items.SMOOTH_STONE, 64}, {Items.STONE_BRICKS, 64}, {Items.OAK_PLANKS, 64}, {Items.GLASS, 64},
+                {Items.TORCH, 32}, {Items.LADDER, 32}, {Items.OAK_SIGN, 8}};
+        for (Object[] entry : vanilla) kit.add(new ItemStack((net.minecraft.world.item.Item) entry[0], (Integer) entry[1]));
+        return kit;         // 27 stacks: exactly a single chest
     }
 
     /** The container at a position (both halves of a double chest as one), or null. */
