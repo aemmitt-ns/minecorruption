@@ -284,6 +284,22 @@ class DeviceAndLevelTest {
         assertEquals(0x55, m.bus().read8(0x2004), "and nothing else is written after the typed bytes");
     }
 
+    @Test void theStartersPulseHelperWorksOnAnyFaceForAnyTime() {
+        Machine m = new Machine(ARCH, ARCH.assemble(starter().replace("start:  mov   #0x4400, sp\n",
+                "start:  mov   #0x4400, sp\n        mov   #5, r15\n        mov   #9, r14\n        mov   #7, r13\n        call  #pulse\n        mov   #0x5a5a, r9\n")));
+        m.run(BIG);
+        assertEquals(9, m.redstone().output(RedstonePort.BOTTOM));
+        for (int face = 0; face < 5; face++) assertEquals(0, m.redstone().output(face), "only the bottom face should be on");
+        for (int tick = 0; tick < 139; tick++) m.tick();
+        m.run(BIG);
+        assertEquals(9, m.redstone().output(RedstonePort.BOTTOM), "seven seconds is 140 ticks");
+        assertEquals(0, m.cpu().register(9));
+        m.tick();
+        m.run(BIG);
+        assertEquals(0, m.redstone().output(RedstonePort.BOTTOM));
+        assertEquals(0x5a5a, m.cpu().register(9), "and pulse returns to its caller");
+    }
+
     @Test void theStartersReadpwHelperFetchesThePassword() {
         Machine m = new Machine(ARCH, ARCH.assemble(starter().replace("start:  mov   #0x4400, sp\n",
                 "start:  mov   #0x4400, sp\n        mov   #0x3000, r15\n        mov   #16, r14\n        call  #readpw\n        mov   r15, r9\n")));

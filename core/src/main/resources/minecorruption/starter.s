@@ -3,7 +3,8 @@
 ;
 ; It asks for a word. The right one puts a signal on the back of the computer for three
 ; seconds, then it locks again and starts over, ready for whoever comes next.
-; The helpers further down are yours to use: puts, read, gets, streq, checkpw, readpw and sleep.
+; The helpers further down are yours to use: puts, read, gets, streq, checkpw, readpw,
+; sleep, pulse and reboot.
 
         .equ  BUF, 0x2000           ; typed text is kept here
         .equ  MAX, 0x20             ; the most characters to accept
@@ -28,11 +29,11 @@ again:  mov   #ask, r15
 
         mov   #yes, r15
         call  #puts
-        mov.b #15, &RS_OUT_BACK     ; signal on: 0 is off, 15 is full strength
-        mov   #60, r15              ; hold it for three seconds (20 ticks to the second)
-        call  #sleep
-        mov.b #0, &RS_OUT_BACK      ; then off again,
-        mov.b #2, &TIMER_CTL        ; and start over with a clear screen, for the next person
+        mov   #1, r15               ; which face: 0 front, 1 back, 2 left, 3 right, 4 top, 5 bottom
+        mov   #15, r14              ; how strong: 0 is off, 15 is full strength
+        mov   #3, r13               ; for how many seconds
+        call  #pulse                ; signal on, wait, signal off
+        jmp   reboot                ; and start over with a clear screen, for the next person
                                     ; (to stop for good instead:  bis #0x10, sr)
 
 wrong:  mov   #no, r15
@@ -109,6 +110,27 @@ readpw: mov   r15, &HSM_BUF
 sleep:  mov   r15, &TIMER_TICKS
         mov.b #1, &TIMER_CTL
         ret
+
+; pulse: put a signal out of one face for a while, then turn it off again: a door that
+; opens, lets someone through, and shuts behind them.
+;   r15 = which face (0 front, 1 back, 2 left, 3 right, 4 top, 5 bottom)
+;   r14 = how strong (1 to 15),  r13 = for how many seconds
+pulse:  mov.b r14, RS_OUT(r15)      ; on
+        add   r13, r13              ; seconds into ticks, 20 to the second: 4 times...
+        add   r13, r13
+        mov   r13, r14
+        add   r13, r13              ; ...16 times...
+        add   r13, r13
+        add   r14, r13              ; ...and 16 + 4 is 20
+        mov   r13, &TIMER_TICKS
+        mov.b #1, &TIMER_CTL        ; wait
+        mov.b #0, RS_OUT(r15)       ; off
+        ret
+
+; reboot: start the program over, as if the computer had just been switched on. Memory is
+; wiped, every signal goes off and the screen is cleared. It does not come back, so reach
+; it with jmp, not call.
+reboot: mov.b #2, &TIMER_CTL
 
         .org  0xfffe
         .word start
