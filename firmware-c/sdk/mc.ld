@@ -1,5 +1,6 @@
 /* Memory layout for C firmware: data from 0x2000, the stack growing down from
-   0x4400, code from 0x4400 up, and the reset vector at 0xfffe. */
+   0x4400, code from 0x4400 up, the heap (malloc) from 0x8000 to 0xc000, and the
+   reset vector at 0xfffe. */
 OUTPUT_ARCH(msp430)
 ENTRY(_start)
 
@@ -23,6 +24,7 @@ SECTIONS {
         *(.rodata .rodata.* .lower.rodata .lower.rodata.* .either.rodata .either.rodata.* .upper.rodata .upper.rodata.*)
         . = ALIGN(2);
     } > ROM
+    ASSERT(. <= 0x8000, "the program is too big: its code runs into the heap at 0x8000")
 
     .data : {
         *(.data .data.* .lower.data .lower.data.* .either.data .either.data.* .upper.data .upper.data.*)

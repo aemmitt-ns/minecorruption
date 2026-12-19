@@ -272,7 +272,7 @@ void mc_halt(void) MC_LIB(mc_halt) __attribute__((noreturn));
  *
  * The usual ones, behaving as in standard C, including the usual lack of safety:
  * strcpy and strcat write as much as the source holds, whatever the size of the
- * destination. There is no malloc: use arrays.
+ * destination.
  */
 size_t strlen(const char *s) MC_LIB(strlen);                            /* characters before the 0 */
 int strcmp(const char *a, const char *b) MC_LIB(strcmp);                /* 0 if the strings are equal */
@@ -285,6 +285,35 @@ void *memcpy(void *to, const void *from, size_t n) MC_LIB(memcpy);      /* copie
 void *memmove(void *to, const void *from, size_t n) MC_LIB(memmove);    /* copies n bytes; they may overlap */
 void *memset(void *to, int value, size_t n) MC_LIB(memset);             /* sets n bytes to value */
 int memcmp(const void *a, const void *b, size_t n) MC_LIB(memcmp);      /* 0 if the n bytes are equal */
+
+
+/* ---- the heap ----------------------------------------------------------------
+ *
+ * malloc and free, over the 16 KB from MC_HEAP_START to MC_HEAP_END. Nothing else uses
+ * that memory. It is a small, plain heap, laid out so that it can be read in the debugger:
+ *
+ *     8000: [size of block | 1 if in use] [ the block's bytes ... ]
+ *           [size of block | 1 if in use] [ the block's bytes ... ]   and so on to c000
+ *
+ * Each block is a 2-byte header followed by its bytes. The header is the block's size,
+ * always even, with the lowest bit set while the block is in use; the next block starts
+ * straight after. malloc takes the first free block that is big enough, cutting off what
+ * it does not need as a new free block; free only clears the in-use bit, and neighbouring
+ * free blocks are joined the next time malloc passes them.
+ *
+ * As in standard C, nothing is checked. Freeing something twice, freeing an address that
+ * malloc did not give out, or writing past the end of a block damages the headers, and
+ * what happens after that is anybody's guess. A reboot starts with the heap empty.
+ */
+#define MC_HEAP_START 0x8000
+#define MC_HEAP_END   0xc000
+
+/* A block of at least size bytes, at an even address, or 0 if there is no room.
+ * Its contents are whatever was there before. */
+void *malloc(size_t size) MC_LIB(malloc);
+
+/* Gives a block back. p must have come from malloc; free(0) does nothing. */
+void free(void *p) MC_LIB(free);
 
 
 /* ---- the registers themselves ---------------------------------------------

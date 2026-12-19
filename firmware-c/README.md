@@ -96,13 +96,14 @@ scripts, and exits non-zero if any fail, so it can be used as a check before sha
 - **Disk drive**: `mc_disk_present`, `mc_disk_protected`, `mc_disk_read`, `mc_disk_write`
 - **Strings and memory**: `strlen`, `strcmp`, `strncmp`, `strcpy`, `strncpy`, `strcat`, `strchr`,
   `memcpy`, `memmove`, `memset`, `memcmp`
+- **Heap**: `malloc`, `free`: 16 KB from `0x8000`, a 2-byte size header before each block
 - **Stopping**: `mc_halt`, or return from `main`
 
-There is no C standard library beyond that, so no `malloc` and no files. Multiplication and division
+There is no C standard library beyond that, so no files or `printf` family apart from `mc_printf`. Multiplication and division
 work. `int` is 16 bits.
 
-Memory: your variables start at `0x2000`, the stack grows down from `0x4400`, and code
-starts at `0x4400`. `sdk/mc.ld` sets this and `sdk/crt0.S` is the three instructions that
+Memory: your variables start at `0x2000`, the stack grows down from `0x4400`, code
+starts at `0x4400`, and the heap is `0x8000` to `0xc000`. `sdk/mc.ld` sets this and `sdk/crt0.S` is the three instructions that
 run before `main`.
 
 ## What the player sees

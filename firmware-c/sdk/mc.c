@@ -93,6 +93,50 @@ unsigned mc_disk_write(unsigned pos, const void *buf, unsigned len) {
     return DISK_CNT;
 }
 
+/* ---- the heap: see mc.h for the layout ---- */
+
+#define HEAP_HEADER 2
+#define HEAP_IN_USE 1u
+
+static int heap_ready;
+
+static unsigned *heap_next(unsigned *block) {
+    return (unsigned *)((char *)block + HEAP_HEADER + (*block & ~HEAP_IN_USE));
+}
+
+void *malloc(size_t size) {
+    unsigned *first = (unsigned *)MC_HEAP_START, *end = (unsigned *)MC_HEAP_END, *block;
+    unsigned want = (unsigned)size;
+
+    if (!heap_ready) {                          /* to begin with, the whole heap is one free block */
+        *first = (MC_HEAP_END - MC_HEAP_START) - HEAP_HEADER;
+        heap_ready = 1;
+    }
+    if (want > MC_HEAP_END - MC_HEAP_START) return 0;
+    want = (want + 1) & ~1u;                    /* even sizes keep every block on an even address */
+    if (want == 0) want = 2;
+
+    for (block = first; block < end; block = heap_next(block)) {
+        if (*block & HEAP_IN_USE) continue;
+        while (heap_next(block) < end && !(*heap_next(block) & HEAP_IN_USE)) {
+            *block += HEAP_HEADER + *heap_next(block);          /* join the free block that follows */
+        }
+        if (*block < want) continue;
+        if (*block - want >= HEAP_HEADER + 2) {                 /* cut off the part not needed */
+            unsigned *rest = (unsigned *)((char *)block + HEAP_HEADER + want);
+            *rest = *block - want - HEAP_HEADER;
+            *block = want;
+        }
+        *block |= HEAP_IN_USE;
+        return block + 1;
+    }
+    return 0;
+}
+
+void free(void *p) {
+    if (p) ((unsigned *)p)[-1] &= ~HEAP_IN_USE;
+}
+
 unsigned mc_parse_dec(const char *s) {
     unsigned value = 0;
     while (*s >= '0' && *s <= '9') value = value * 10 + (*s++ - '0');
