@@ -152,6 +152,16 @@ final class ModCommands {
                             context.getSource().sendSuccess(() -> Component.literal(text), false);
                             return plots.size();
                         }))
+                        .then(Commands.literal("reboot").then(Commands.argument("pos", BlockPosArgument.blockPos()).executes(context -> {
+                            Plots.Plot plot = Plots.of(context.getSource().getLevel()).at(BlockPosArgument.getBlockPos(context, "pos"));
+                            if (plot == null) {
+                                context.getSource().sendFailure(Component.literal("There is no plot there."));
+                                return 0;
+                            }
+                            int count = PlotStakeBlock.rebootAll(context.getSource().getLevel(), plot);
+                            context.getSource().sendSuccess(() -> Component.literal("Rebooted " + count + " computer(s) in " + plot.ownerName() + "'s plot."), true);
+                            return count;
+                        })))
                         .then(Commands.literal("remove").then(Commands.argument("pos", BlockPosArgument.blockPos()).executes(context -> {
                             Plots.Plot plot = Plots.of(context.getSource().getLevel()).at(BlockPosArgument.getBlockPos(context, "pos"));
                             if (plot == null) {

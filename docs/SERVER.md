@@ -118,6 +118,19 @@ Each player may hold one plot by default.
     /minecorruption plots list             the plots in this dimension
     /minecorruption plots limit <count>    how many each player may hold
     /minecorruption plots remove <pos>     remove the plot at a position
+    /minecorruption plots reboot <pos>     reboot every computer in the plot at a position
+
+A plot's owner can do the last of those without a command: use the Programmer on the
+plot's stake.
+
+### Locks that many people use
+
+The world is shared: a door one player opens is open for everyone until something shuts
+it, and a finished program leaves its last screen up for the next person. So on a public
+server a lock should end by holding its signal for a few seconds, turning it off, and
+rebooting itself, which also clears its screen. The starter program a new computer opens
+with does this, the built-in `turnstile` firmware is a short example, and in C it is
+`mc_pulse(face, 15, seconds)` followed by `mc_reboot()`.
 
 ## Computers
 

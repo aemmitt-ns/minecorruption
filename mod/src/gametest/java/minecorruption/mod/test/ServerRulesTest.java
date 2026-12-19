@@ -96,6 +96,51 @@ public class ServerRulesTest implements FabricClientGameTest {
                         "there should be a recipe for " + item);
             }
 
+            // a lock that opens for a moment, shuts, and starts itself over with a clear screen
+            server.runCommand("fill 122 199 96 136 199 106 minecraft:smooth_stone");
+            server.runCommand("setblock 128 200 102 minecorruption:computer[facing=north]");
+            server.runCommand("setblock 128 200 103 minecraft:redstone_lamp");
+            server.runCommand("minecorruption flash 128 200 102 minecorruption:turnstile");
+            server.runCommand("tp @p 128.5 200 99.5 0 20");
+            ctx.waitTicks(20);
+            BlockPos turnstile = new BlockPos(128, 200, 102), lamp = new BlockPos(128, 200, 103);
+            check(screen(server, turnstile).contains("Word?"), "the turnstile should be asking: " + screen(server, turnstile));
+            server.runOnServer(s -> ((ComputerBlockEntity) s.overworld().getBlockEntity(turnstile)).machine().provideInput("open".getBytes()));
+            ctx.waitTicks(20);
+            check(lit(server, lamp) && screen(server, turnstile).contains("Go through."), "the right word should open it: " + screen(server, turnstile));
+            ctx.waitTicks(30);
+            check(lit(server, lamp), "and it should still be open a couple of seconds later");
+            ctx.waitTicks(30);
+            check(!lit(server, lamp), "then shut by itself");
+            String restarted = screen(server, turnstile);
+            check(restarted.contains("Word?") && !restarted.contains("Go through."), "and start over with a clear screen: " + restarted);
+
+            // the plot's owner uses the Programmer on the stake to restart every computer in the plot
+            server.runOnServer(s -> {
+                var player = s.getPlayerList().getPlayers().get(0);
+                check(Plots.of(s.overworld()).claim(s, player.getUUID(), "Tester", new BlockPos(130, 200, 100), true) == null, "the test plot should be claimed");
+            });
+            server.runCommand("setblock 130 200 100 minecorruption:plot_stake");
+            server.runCommand("setblock 126 200 102 minecorruption:computer[facing=north]");
+            server.runCommand("minecorruption flash 126 200 102 minecorruption:door");
+            ctx.waitTicks(10);
+            BlockPos door = new BlockPos(126, 200, 102);
+            server.runOnServer(s -> ((ComputerBlockEntity) s.overworld().getBlockEntity(door)).machine().provideInput("hunter2".getBytes()));
+            ctx.waitTicks(10);
+            check(server.computeOnServer(s -> ((ComputerBlockEntity) s.overworld().getBlockEntity(door)).machine().state()) == minecorruption.core.Machine.State.HALTED,
+                    "the door lock should be open and finished");
+            server.runCommand("item replace entity @p weapon.mainhand with minecorruption:programmer");
+            ctx.waitTicks(5);
+            ctx.getInput().lookAt(new BlockPos(130, 200, 100));
+            ctx.waitTicks(2);
+            ctx.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT);
+            ctx.waitTicks(10);
+            check(server.computeOnServer(s -> ((ComputerBlockEntity) s.overworld().getBlockEntity(door)).machine().state()) == minecorruption.core.Machine.State.WAITING_INPUT,
+                    "using the Programmer on the stake should reboot the plot's computers");
+            check(server.computeOnServer(s -> ((ComputerBlockEntity) s.overworld().getBlockEntity(door)).machine().redstone().output(minecorruption.core.RedstonePort.BACK)) == 0,
+                    "and shut what they had opened");
+            server.runCommand("item replace entity @p weapon.mainhand with minecraft:air");
+
             // reloading datapacks does not disturb a computer whose firmware has not changed
             server.runCommand("setblock 114 200 104 minecorruption:computer[facing=north]");
             server.runCommand("minecorruption flash 114 200 104 minecorruption:notes");
@@ -128,6 +173,14 @@ public class ServerRulesTest implements FabricClientGameTest {
             for (BlockPos pos : BlockPos.betweenClosed(x0, Y, z0, x0 + 2, Y + 2, z0 + 2)) if (s.overworld().getBlockState(pos).is(Blocks.OAK_PLANKS)) n++;
             return n;
         });
+    }
+
+    private static String screen(TestServerContext server, BlockPos pos) {
+        return server.computeOnServer(s -> ((ComputerBlockEntity) s.overworld().getBlockEntity(pos)).terminalText());
+    }
+
+    private static boolean lit(TestServerContext server, BlockPos pos) {
+        return server.computeOnServer(s -> s.overworld().getBlockState(pos).getValue(net.minecraft.world.level.block.RedstoneLampBlock.LIT));
     }
 
     private static void check(boolean ok, String message) {

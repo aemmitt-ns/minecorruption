@@ -78,6 +78,8 @@ Type `help` at the prompt.
   program, and their game is never sent what is inside. The disk drops separately.
 - Whoever places a computer owns it. Only the owner, or an operator, can open the editor on
   it (and so read its source). Anyone can use its terminal or debug it.
+- Using the **Programmer** on your own plot stake reboots every computer in the plot: all the
+  locks shut and their screens cleared.
 - **Plot Stake**: plant one to claim the 24 by 24 blocks around it, bottom of the world to the
   top. In a plot only its owner and operators can break or place blocks, open containers or
   edit signs. Visitors can still walk in and use doors, buttons, levers and computers.
@@ -149,6 +151,7 @@ A client that does have the mod is sent the real blocks and items, never the sta
 | `dice`     | challenge and response with random numbers and hex                     |
 | `quiz`     | a times-table lock, written in C: what compiled code looks like          |
 | `gatehouse` | a ticket gate, written in C: work out how a code is made from a serial number |
+| `turnstile` | a lock for a public place: opens for three seconds, shuts, and starts itself over |
 | `notes`    | a notepad that keeps its text on a disk: carry a note between computers |
 | `boot`     | the loader: not a lock, it runs whatever program disk is in its drive  |
 | `vault`    | a lock done properly: security module plus memory protection; the password is hidden in the world |
@@ -238,6 +241,9 @@ and `./mc run`, `./mc debug` and `./mc test` try it in the emulator from the com
 | `0x78`        | `DISK_CTL` | write 1 to read from the disk, 2 to write to it          |
 | `0x7a`-`0x7b` | `DISK_CNT` | how many bytes the last order moved                      |
 | `0x7c`-`0x7d` | `DISK_SIZE` | size of the disk in bytes (4096), 0 with no disk        |
+| `0x80`-`0x81` | `TIMER_TICKS` | how many game ticks (20 a second) the next sleep lasts |
+| `0x82`        | `TIMER_CTL` | write 1 to sleep for `TIMER_TICKS` ticks; 2 to reboot   |
+| `0x84`-`0x85` | `TIMER_NOW` | ticks since power-on                                    |
 
 Input stores exactly the bytes the player typed, at most `CON_LEN` of them, and touches
 nothing else: marking the end with a 0 is the program's own business, at `CON_BUF + CON_CNT`.
@@ -251,6 +257,14 @@ program's bytes; anything that fits in the 4088 bytes left can go on one.
 `/minecorruption disk blank|program <firmware>` gives an operator a disk, and
 `/minecorruption drive <pos> lock|unlock|empty|blank|program <firmware>` sets up a drive
 from a command or a function.
+
+The timer is how a lock serves more than one person. A sleeping program runs no
+instructions and costs the server nothing; when the time is up it carries on. A reboot
+restarts the program from power-on and clears the terminal, so the next visitor meets the
+lock as the first did. The usual ending is: signal on, sleep a few seconds, signal off,
+reboot (`mc_pulse` then `mc_reboot` in C; the starter program and `turnstile` do it in
+assembly). A debugger's copy has nobody keeping time, so it steps straight over a sleep
+and stops at a reboot.
 
 The security module's password is set per block with `/minecorruption secret` and is never in
 the machine's memory, unless the program asks for it: writing 3 to `HSM_CTL` copies the

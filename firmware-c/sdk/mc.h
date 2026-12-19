@@ -230,6 +230,38 @@ unsigned mc_disk_read(unsigned pos, void *buf, unsigned len) MC_LIB(mc_disk_read
 unsigned mc_disk_write(unsigned pos, const void *buf, unsigned len) MC_LIB(mc_disk_write);
 
 
+/* ---- time ------------------------------------------------------------------
+ *
+ * The computer counts game ticks: twenty to the second. Sleeping costs nothing: the
+ * program simply stops until the time is up, and carries on from the next line.
+ * (In the debugger nothing keeps time, so a sleep is stepped straight over.)
+ */
+#define MC_TICKS_PER_SECOND 20
+
+/* Waits for that many ticks. */
+void mc_sleep(unsigned ticks) MC_LIB(mc_sleep);
+
+/* How many ticks this program has been running, wrapping round at 65536 (about 54 minutes). */
+unsigned mc_ticks(void) MC_LIB(mc_ticks);
+
+/* Puts a signal of that level out of a face, holds it for that many seconds, then turns
+ * it off again: a door that opens, lets someone through, and shuts behind them.
+ *
+ *     mc_pulse(MC_BACK, 15, 3);
+ */
+void mc_pulse(int face, int level, unsigned seconds) MC_LIB(mc_pulse);
+
+/* Starts the program over from the top, as if the computer had just been switched on:
+ * memory wiped, signals off, and the screen cleared, so the next person finds it as the
+ * first did. Does not return. A lock on a public server usually wants to end this way:
+ *
+ *     mc_puts("Correct.\n");
+ *     mc_pulse(MC_BACK, 15, 3);
+ *     mc_reboot();
+ */
+void mc_reboot(void) MC_LIB(mc_reboot) __attribute__((noreturn));
+
+
 /* ---- the rest ------------------------------------------------------------ */
 
 /* Stops the program for good. Signals stay as they are; the terminal shows that the
@@ -292,6 +324,11 @@ int memcmp(const void *a, const void *b, size_t n) MC_LIB(memcmp);      /* 0 if 
 #define MPU_PAGE MC_REG8(0x60)      /* which page MPU_PERM refers to */
 #define MPU_PERM MC_REG8(0x61)      /* that page's permissions: MC_WRITE, MC_EXECUTE */
 #define MPU_CTL  MC_REG8(0x62)      /* bit 0: enforce; bit 1: lock until reboot */
+
+/* Timer. */
+#define TIMER_TICKS MC_REG16(0x80)  /* how many ticks the next sleep lasts */
+#define TIMER_CTL   MC_REG8(0x82)   /* write 1: sleep for TIMER_TICKS ticks; write 2: reboot */
+#define TIMER_NOW   MC_REG16(0x84)  /* ticks since power-on (read only) */
 
 /* Disk drive. */
 #define DISK_STATUS MC_REG8(0x70)   /* bit 0: a disk is in the drive; bit 1: it is write-protected (read only) */

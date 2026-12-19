@@ -356,10 +356,12 @@ public final class ComputerBlockEntity extends BlockEntity {
         }
         Machine m = machine();
         if (m == null) return;
+        m.tick();                               // the timer's clock; a sleeping program wakes when its ticks are up
         if (m.state() == Machine.State.RUNNING) {
-            m.run(STEPS_PER_TICK);
+            m.run(STEPS_PER_TICK);              // returns at once while the program sleeps
             setChanged();
         }
+        if (m.rebootRequested()) reboot();      // the program asked to start over: clear the screen and do so
         if (!stopAnnounced && (m.state() == Machine.State.HALTED || m.state() == Machine.State.FAULTED)) {
             stopAnnounced = true;
             print(m.state() == Machine.State.FAULTED ? "\n[fault: " + m.faultMessage() + "]" : "\n[program finished]");

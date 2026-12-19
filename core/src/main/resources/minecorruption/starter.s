@@ -1,8 +1,9 @@
 ; My lock. Install (F5) assembles this and loads it into the computer.
 ; In the debugger, "help asm" explains the instructions.
 ;
-; It asks for a word. The right one puts a signal on the back of the computer.
-; The helpers further down are yours to use: puts, read, gets, streq, checkpw and readpw.
+; It asks for a word. The right one puts a signal on the back of the computer for three
+; seconds, then it locks again and starts over, ready for whoever comes next.
+; The helpers further down are yours to use: puts, read, gets, streq, checkpw, readpw and sleep.
 
         .equ  BUF, 0x2000           ; typed text is kept here
         .equ  MAX, 0x20             ; the most characters to accept
@@ -28,7 +29,11 @@ again:  mov   #ask, r15
         mov   #yes, r15
         call  #puts
         mov.b #15, &RS_OUT_BACK     ; signal on: 0 is off, 15 is full strength
-        bis   #0x10, sr             ; and stop
+        mov   #60, r15              ; hold it for three seconds (20 ticks to the second)
+        call  #sleep
+        mov.b #0, &RS_OUT_BACK      ; then off again,
+        mov.b #2, &TIMER_CTL        ; and start over with a clear screen, for the next person
+                                    ; (to stop for good instead:  bis #0x10, sr)
 
 wrong:  mov   #no, r15
         call  #puts
@@ -97,6 +102,12 @@ readpw: mov   r15, &HSM_BUF
         mov   r14, &HSM_LEN
         mov.b #3, &HSM_CTL
         mov   &HSM_CNT, r15
+        ret
+
+; sleep: wait. r15 = how many ticks (20 to the second). The computer does nothing at all
+; meanwhile, and carries on from here when the time is up.
+sleep:  mov   r15, &TIMER_TICKS
+        mov.b #1, &TIMER_CTL
         ret
 
         .org  0xfffe

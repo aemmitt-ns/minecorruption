@@ -92,6 +92,7 @@ scripts, and exits non-zero if any fail, so it can be used as a check before sha
 - **Random numbers**: `mc_random`, `mc_random_below`
 - **Security module**: `mc_check_password`, `mc_open_with_password`, `mc_read_password`
 - **Memory protection**: `mc_protect_pages`, `mc_protect_on`
+- **Time**: `mc_sleep`, `mc_ticks`, `mc_pulse` (a signal for so many seconds), `mc_reboot`
 - **Disk drive**: `mc_disk_present`, `mc_disk_protected`, `mc_disk_read`, `mc_disk_write`
 - **Strings and memory**: `strlen`, `strcmp`, `strncmp`, `strcpy`, `strncpy`, `strcat`, `strchr`,
   `memcpy`, `memmove`, `memset`, `memcmp`

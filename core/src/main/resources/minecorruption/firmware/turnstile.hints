@@ -1,0 +1,5 @@
+This lock does not stay open. It lets one person through, shuts, and starts over.
+---
+The word is in the program. Find where your answer is compared: the loop named "same" walks along both.
+---
+Watch the TIMER registers at 0x80. A 1 written to TIMER_CTL makes the real computer wait; in the debugger nothing keeps time, so the wait is skipped.

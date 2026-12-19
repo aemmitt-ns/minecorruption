@@ -10,6 +10,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -54,6 +58,42 @@ public final class PlotStakeBlock extends Block implements PolymerBlock, Polymer
             player.sendSystemMessage(Component.literal(problem));
             level.destroyBlock(pos, !player.isCreative());      // hand the stake back
         }
+    }
+
+    /**
+     * The plot's owner (or an operator) using the Programmer on the stake restarts every computer
+     * in the plot: all the locks shut and their screens cleared, ready for the next visitor.
+     */
+    @Override protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+            Player player, InteractionHand hand, BlockHitResult hit) {
+        if (!stack.is(ModContent.PROGRAMMER)) return InteractionResult.TRY_WITH_EMPTY_HAND;
+        if (!(level instanceof ServerLevel serverLevel) || !(player instanceof ServerPlayer sp)) return InteractionResult.SUCCESS;
+        Plots.Plot plot = Plots.of(serverLevel).at(pos);
+        if (plot == null) return InteractionResult.SUCCESS;
+        if (!plot.owner().equals(sp.getUUID()) && !sp.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
+            sp.sendOverlayMessage(Component.literal("This is " + plot.ownerName() + "'s plot."));
+            return InteractionResult.SUCCESS;
+        }
+        int count = rebootAll(serverLevel, plot);
+        sp.sendOverlayMessage(Component.literal(count == 0 ? "There are no computers in this plot."
+                : "Rebooted " + count + " computer" + (count == 1 ? "" : "s") + " in this plot."));
+        return InteractionResult.SUCCESS;
+    }
+
+    /** Restarts every computer standing in a plot, and says how many there were. */
+    static int rebootAll(ServerLevel level, Plots.Plot plot) {
+        int count = 0;
+        for (int cx = plot.minX() >> 4; cx <= plot.maxX() >> 4; cx++) {
+            for (int cz = plot.minZ() >> 4; cz <= plot.maxZ() >> 4; cz++) {
+                for (net.minecraft.world.level.block.entity.BlockEntity entity : java.util.List.copyOf(level.getChunk(cx, cz).getBlockEntities().values())) {
+                    if (entity instanceof ComputerBlockEntity computer && plot.contains(entity.getBlockPos())) {
+                        computer.reboot();
+                        count++;
+                    }
+                }
+            }
+        }
+        return count;
     }
 
     /** However the stake goes, the plot goes with it. */

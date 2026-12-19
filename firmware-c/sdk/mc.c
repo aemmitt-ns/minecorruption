@@ -45,6 +45,30 @@ unsigned mc_read_password(char *buf, unsigned max) {
     return HSM_CNT;
 }
 
+void mc_sleep(unsigned ticks) {
+    TIMER_TICKS = ticks;
+    TIMER_CTL = 1;              /* the machine waits here until the time is up */
+}
+
+unsigned mc_ticks(void) {
+    return TIMER_NOW;
+}
+
+void mc_pulse(int face, int level, unsigned seconds) {
+    mc_redstone(face, level);
+    while (seconds > 3000) {    /* more ticks than one sleep can hold */
+        mc_sleep(60000u);
+        seconds -= 3000;
+    }
+    mc_sleep(seconds * MC_TICKS_PER_SECOND);
+    mc_redstone(face, 0);
+}
+
+void mc_reboot(void) {
+    TIMER_CTL = 2;
+    for (;;) {}                 /* not reached: the machine stops at that write */
+}
+
 int mc_disk_present(void) {
     return DISK_STATUS & 1;
 }

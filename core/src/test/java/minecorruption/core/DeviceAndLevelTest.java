@@ -260,7 +260,18 @@ class DeviceAndLevelTest {
         type(m, "open");
         assertEquals(15, m.redstone().output(RedstonePort.BACK));
         assertEquals("Password?\nWrong.\nPassword?\nWrong.\nPassword?\nWrong.\nPassword?\nCorrect.\n", text.toString());
-        assertEquals(Machine.State.HALTED, m.state());
+        // it holds the signal for three seconds, then shuts and asks to start over
+        assertTrue(m.sleeping());
+        for (int tick = 0; tick < 59; tick++) m.tick();
+        m.run(BIG);
+        assertEquals(15, m.redstone().output(RedstonePort.BACK));
+        m.tick();
+        m.run(BIG);
+        assertEquals(0, m.redstone().output(RedstonePort.BACK));
+        assertTrue(m.rebootRequested());
+        m.reset();
+        m.run(BIG);
+        assertEquals(Machine.State.WAITING_INPUT, m.state(), "and after the restart it is asking again");
     }
 
     @Test void theStartersGetsMarksTheEndAndWritesNothingMore() {
@@ -296,6 +307,26 @@ class DeviceAndLevelTest {
         assertEquals(0, m.redstone().output(RedstonePort.BACK));
         type(m, "lapis");
         assertEquals(15, m.redstone().output(RedstonePort.BACK));
+    }
+
+    @Test void theTurnstileOpensBrieflyThenStartsOver() {
+        Machine m = withHints("turnstile");
+        StringBuilder text = listen(m);
+        m.run(BIG);
+        type(m, "nope");
+        assertTrue(text.toString().endsWith("No.\n") && m.sleeping());
+        assertEquals(0, m.redstone().output(RedstonePort.BACK));
+        for (int tick = 0; tick < 20; tick++) m.tick();
+        m.run(BIG);
+        assertTrue(m.rebootRequested());
+        m.reset();
+        m.run(BIG);
+        type(m, "open");
+        assertEquals(15, m.redstone().output(RedstonePort.BACK));
+        for (int tick = 0; tick < 60; tick++) m.tick();
+        m.run(BIG);
+        assertEquals(0, m.redstone().output(RedstonePort.BACK));
+        assertTrue(m.rebootRequested());
     }
 
     // ---- the security module giving its secret out -------------------------------
