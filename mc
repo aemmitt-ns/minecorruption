@@ -8,6 +8,7 @@
 #   ./mc test [NAME...]    run each level's .test scripts
 #   ./mc list              list the levels
 #   ./mc ship NAME...      copy built levels into the mod, so the next mod build includes them
+#   ./mc unship NAME...    take shipped levels back out of the mod (their source is kept)
 #   ./mc pack [NAME...]    make a datapack of levels, to drop into a world without rebuilding the mod
 #   ./mc disk NAME         write the level out as a program disk, for the loader to run
 #   ./mc boot DISKFILE     run the loader with that disk in its drive
@@ -163,6 +164,18 @@ ship)
         rm -f "$SHIPPED/$n.hints"
         [ -f "$OUT/$n/$n.hints" ] && cp "$OUT/$n/$n.hints" "$SHIPPED/"
         echo "shipped $n: the mod will include it as minecorruption:$n next time it is built"
+    done
+    ;;
+unship)
+    # the reverse of ship: take a level back out of the mod. Its source in firmware-c/levels stays.
+    [ $# -ge 1 ] || die "usage: ./mc unship NAME..."
+    for n in "$@"; do
+        case "$n" in *[!a-z0-9_]*|"") die "level names use lower-case letters, digits and _ only";; esac
+        # the mod's own assembly levels live in the same folder: those are not for this command
+        [ -f "$SHIPPED/$n.s" ] && die "$n is one of the mod's own assembly levels, not a shipped C level; not removing it"
+        [ -f "$SHIPPED/$n.hex" ] || die "no shipped level called $n (shipped: $(ls "$SHIPPED" | sed -n 's/\.hex$//p' | tr '\n' ' '))"
+        rm -f "$SHIPPED/$n.hex" "$SHIPPED/$n.sym" "$SHIPPED/$n.hints"
+        echo "unshipped $n: the mod will no longer include minecorruption:$n next time it is built"
     done
     ;;
 pack)

@@ -143,6 +143,11 @@ Two ways:
 
 Either way, put it on a computer with `/minecorruption flash <pos> <name>`.
 
+`./mc unship mylock` takes a shipped level back out of the mod. Your source in
+`firmware-c/levels/mylock/` is untouched, so `./mc ship mylock` puts it back. After the next
+mod build, a computer in a world that was running it has no firmware until you flash
+something else onto it.
+
 A level can also travel on a disk instead of being installed. Once it is in the game by
 either route, `/minecorruption disk program <name>` hands you a disk with it on, and any
 computer running the loader (`/minecorruption flash <pos> minecorruption:boot`) runs it when
