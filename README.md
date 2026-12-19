@@ -45,87 +45,66 @@ Type `help` at the prompt.
 
 ## In the game
 
-- **Lock Computer** and **Plot Stake** blocks, **Debugger**, **Programmer** and **Disk** items, all in
-  the creative Redstone tab and all craftable (recipes in [docs/SERVER.md](docs/SERVER.md)).
-- Right-click the computer for its terminal. Type a line and press Enter; `\xNN` enters a raw byte.
-  The Reboot button restarts the computer at any time, including while it is waiting for input.
-- Right-click it holding the debugger for a debugger on a private copy of the machine.
-  Nothing done there reaches the real block. The copy is a new run of the same program, started
-  at power-on (`c` runs it, and `in <text>` runs it to its prompt and answers), so it knows nothing the real computer has worked out or drawn at
-  random since it started. A computer's owner can switch that computer to hand over its
-  present state instead (the editor's Debug button, or `/minecorruption debug <pos> live`),
-  for when following the real run is the point.
-  With enough room it shows panes: code around the current instruction, registers, memory,
-  redstone and the stack (with return addresses named), and whatever changed on the last
-  step highlighted. F4 steps backwards; `watch` stops the program when a register or memory
-  word changes. F5 runs, F7
-  steps, F8 steps over a call, F9 runs to the end of the routine (there is also a row of
-  buttons along the bottom for these), Enter alone repeats the
-  last command, and clicking a line of code toggles a breakpoint. The mouse wheel scrolls
-  whichever pane it is over: code, memory, the stack or the console. On a small window it is a
-  plain terminal with the same commands (`help` lists them). `help asm` is a short guide to
-  reading MSP430 assembly; F6 hides the panes to give long output like that the whole window.
-- The input line can be edited: Left, Right, Home and End move the cursor, and Backspace and
-  Delete remove characters around it.
-- Up and Down recall earlier lines, and the history survives closing the terminal (until you
-  quit the game). Answers you try in the debugger with `in` or `inhex` are added to the real
-  terminal's history, so once an input works on the copy it is Up, Enter at the real lock.
-- Right-click a computer you placed holding the **Programmer** to write its program in the
-  game. The editor has three pages (F6): the assembly source, the hints for the debugger's
-  `hint` command, and the security module's password. F5 (or the Install button) assembles and installs; a mistake
-  is reported with its line, and the cursor goes there. A new computer opens on a small
-  working starter program. The program is saved with the block.
-- **Disk**: every computer has a drive for one. Right-click a computer holding a disk to put
-  it in (one already there comes out into your hand); sneak and right-click empty-handed, or
-  press the terminal's Eject button, to take it out. A disk holds 4096 bytes: a program can
-  read and write it, so it carries data, or a whole program, from one computer to another.
-  Sneak and use a disk in the air to flick its write-protect tab; rename it in an anvil to
-  label it. Breaking a computer drops its disk. The debugger's copy of a computer gets a
-  copy of its disk, and `disk` in the debugger shows what is on it.
-- The editor's **To disk** button assembles the program and writes it onto the disk in the
-  drive instead of installing it. A computer running the `boot` firmware (the loader) runs
-  whatever program disk is put in it. The **Drive** button locks the drive, which makes the disk in a computer yours
-  alone to change, so a level's disk cannot be walked off with.
-- Breaking a computer does not lose what is in it. If it holds a program of its own, a
-  password, other firmware or a locked drive, the item that drops carries all of that (its
-  tooltip says "Holds a program"), and placing it brings everything back with the program
-  started afresh. This holds in creative mode too, where a block normally drops nothing.
-  The item keeps its owner: someone else can carry it and set it down, but cannot open its
-  program, and their game is never sent what is inside. The disk drops separately.
-- The editor also takes a program compiled outside the game: paste it in as Intel HEX and
-  Install. That is how players write levels in C; see [firmware-c/README.md](firmware-c/README.md).
-- Whoever places a computer owns it. Only the owner, or an operator, can open the editor on
-  it (and so read its source). Anyone can use its terminal or debug it.
-- Using the **Programmer** on your own plot stake reboots every computer in the plot: all the
-  locks shut and their screens cleared.
-- **Supply chests**: an operator marks a chest with `/minecorruption supply add <pos>`, and
-  everyone who opens it gets a fresh copy of its contents. For handing new arrivals their
-  computer, debugger, programmer and stake.
-- **Plot Stake**: plant one to claim the 32 by 32 blocks around it, bottom of the world to the
-  top. In a plot only its owner and operators can break or place blocks, open containers or
-  edit signs. Visitors can still walk in and use doors, buttons, levers and computers.
-  Explosions do not damage plots, and pistons, flowing water and lava, fire and dispensers
-  outside a plot cannot reach into it. Holding a stake shows nearby plot edges (yours green,
-  others' orange) and, in white, what a stake planted where you stand would claim. Plots
-  can't overlap; each player gets one unless an operator raises the limit; breaking your
-  stake gives the plot up. A computer in your plot is yours to program.
-- Every face reads and emits redstone. Faces are relative to the screen: front, back,
-  left and right (as you look at the screen), top, bottom.
-- The CPU runs 2,000 instructions per game tick. Machine state is saved with the world.
-- Firmware comes from datapacks: `data/<namespace>/minecorruption/firmware/<arch>/<name>.s`
-  (assembly) or `.hex` (Intel HEX) becomes `<namespace>:<name>`. New blocks run `minecorruption:tutorial`.
-- A level can come with hints: a `<name>.hints` file beside the firmware, hints separated by lines
-  of `---`. The debugger's `hint` command gives them out one at a time.
-- The block shows what it is doing: its screen has a prompt while it waits for input and a red
-  cross if the program crashed, and a red light on the front (and a soft glow) is on while any
-  face emits a signal. It clicks when the signal changes, whatever that signal is wired to.
-- `/minecorruption list`, `flash <pos> <firmware>`, `secret <pos> <password>`, `reboot <pos>`,
-  `open <pos> <players>` (opens a computer's terminal for players, e.g. from a command block),
-  `plots list`, `plots remove <pos>`, `plots limit <count>`
-  (needs the same permission as `/setblock`).
+A **Lock Computer** is a block running a real program on an emulated CPU. It prints to a
+terminal, reads what you type, and reads and drives redstone on all six faces. A lock is
+just a program that turns a signal on when you give it the right answer; the game is
+working out what that answer is.
 
-To run a server for other people, see [docs/SERVER.md](docs/SERVER.md): what to install,
-recipes, plots and what they protect against, and the operator commands.
+| You hold | Right-click a computer to |
+|---|---|
+| nothing | open its **terminal**: type a line, press Enter (`\xNN` types a raw byte) |
+| **Debugger** | open a debugger on a private copy of it |
+| **Programmer** | open the **editor** and write its program (your own computers only) |
+| **Disk** | put the disk in its drive (sneak-click empty-handed to take it out) |
+
+All of these, and the **Plot Stake**, are in the creative Redstone tab and can be crafted.
+
+**Playing a lock.** Open the debugger, read the program, and try things: nothing you do
+there reaches the real computer. It starts a fresh run of the same program, so it knows
+nothing the real one has worked out or rolled at random, and it is never given the
+computer's password. When an answer works on the copy, close it, open the real terminal
+and press Up then Enter: your answer is waiting in the history.
+
+**The debugger.** Code, registers, memory, the stack and redstone are shown in panes, with
+whatever just changed highlighted.
+
+| Key | Does | Key | Does |
+|---|---|---|---|
+| F7 | step one instruction | F5 | run |
+| F8 | step over a call | F4 | step backwards |
+| F9 | run to the end of the routine | F6 | hide or show the panes |
+
+Click a line of code to set a breakpoint; the mouse wheel scrolls whichever pane it is
+over; Enter alone repeats the last command. There are buttons for all of these under the
+window. Type `help` for the full command list, `help asm` for a short guide to reading the
+assembly, and `hint` if the level has hints.
+
+**Writing a lock.** The editor has pages for the program (assembly), its hints, and the
+computer's password; Install assembles it and starts it, and a mistake is reported with
+its line. A new computer opens on a working starter program with the usual helpers
+already written. Levels can also be [written in C](firmware-c/README.md) outside the game
+and pasted in. Whoever places a computer owns it: only they (or an operator) can open the
+editor on it, and so read its source. Break a computer and the item that drops still holds
+its program.
+
+**Disks** hold 4 KB that a program can read and write, so they carry data, or a whole
+program, from one computer to another. A computer running the `boot` firmware runs
+whatever program disk is put in it. Sneak and use a disk in the air to write-protect it;
+rename it in an anvil to label it.
+
+**Plots.** Plant a **Plot Stake** to claim the 32 by 32 blocks around it. Only you can build
+there; visitors can still walk in and use doors, buttons, levers and computers. Holding a
+stake shows the edges of nearby plots. Using the Programmer on your stake reboots every
+computer in your plot.
+
+**The block itself** shows what it is doing: a prompt on its screen while it waits for
+input, a red cross if the program crashed, and a red light while any face is emitting a
+signal. Faces are named from the screen: front, back, left and right as you look at it,
+top and bottom. Everything about a computer is saved with the world.
+
+For running a server (what to install, recipes, plots and what they protect against,
+supply chests, adding levels, and the operator commands) see [docs/SERVER.md](docs/SERVER.md).
+For the registers a program uses, see [The machine](#the-machine-msp430) below.
 
 ### Trying it without the mod
 
