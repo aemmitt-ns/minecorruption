@@ -31,6 +31,8 @@ public final class Debugger {
             let <addr> = <byte>  set a byte of memory
             read <addr> [n]      hex dump n bytes (default 40)
             write <addr> <bytes> store hex bytes (41 42 43) or "text" at an address
+            asm <instruction>    show the bytes an instruction assembles to
+            asm <addr> <instr>   assemble an instruction into memory at an address
             mem [addr]           point the memory pane at an address (none: follow sp)
             code [addr]          point the code pane at an address (none: follow pc)
             dis [addr] [n]       disassemble n instructions (default 10, from pc)
@@ -166,6 +168,7 @@ public final class Debugger {
                     line("wrote " + data.length + " byte" + (data.length == 1 ? "" : "s") + " at " + addr(a));
                     dump(a, Math.min(data.length, 0x40));
                 }
+                case "asm" -> assemble(trimmed.substring(3).trim());
                 case "dis", "d" -> {
                     int a = t.length > 1 ? value(t[1]) : m.cpu().pc();
                     for (int i = 0, n = t.length > 2 ? value(t[2]) : 10; i < n; i++) a += insn(a);
@@ -242,6 +245,68 @@ public final class Debugger {
             default -> { if (m.breakpoints().contains(m.cpu().pc())) line("breakpoint"); }
         }
         insn(m.cpu().pc());
+    }
+
+    /**
+     * "asm mov #1, r15" shows what that assembles to, as if it stood at the program counter.
+     * "asm 4460 mov #1, r15" puts it in memory at 4460 instead. Names from the program work in
+     * either, and a jump is worked out from where the instruction stands.
+     */
+    private void assemble(String text) {
+        if (text.isEmpty()) throw new ArrayIndexOutOfBoundsException();
+        int at = m.cpu().pc();
+        byte[] code;
+        boolean store = false;
+        try {
+            code = assembled(text, at);                 // the whole thing is an instruction
+        } catch (RuntimeException whole) {
+            String[] parts = text.split("\\s+", 2);       // or it starts with where to put one
+            if (parts.length < 2) throw new IllegalArgumentException(reason(whole));
+            try {
+                at = value(parts[0]) & (m.bus().size() - 1);
+            } catch (RuntimeException notAnAddress) {
+                throw new IllegalArgumentException(reason(whole));
+            }
+            try {
+                code = assembled(parts[1], at);
+            } catch (RuntimeException e) {
+                throw new IllegalArgumentException(reason(e));
+            }
+            store = true;
+        }
+        if (store) {
+            for (int i = 0; i < code.length; i++) m.bus().poke(at + i, code[i]);
+            insn(at);
+            line("wrote " + code.length + " bytes at " + addr(at) + "; the next instruction would go at " + addr(at + code.length));
+        } else {
+            StringBuilder hex = new StringBuilder();
+            for (int i = 0; i < code.length; i++) hex.append(String.format("%02x", code[i] & 0xFF)).append(i % 2 == 1 && i + 1 < code.length ? " " : "");
+            line(hex + "    (" + code.length + " bytes, as at " + addr(at) + ";  asm <addr> " + text + "  stores it)");
+        }
+    }
+
+    /** One instruction assembled to stand at an address, with the program's own names to hand. */
+    private byte[] assembled(String instruction, int at) {
+        StringBuilder names = new StringBuilder();
+        for (Map.Entry<String, Integer> symbol : m.firmware().symbols().entrySet()) {
+            if (symbol.getKey().matches("[A-Za-z_][A-Za-z0-9_]*")) names.append(".equ ").append(symbol.getKey()).append(", ").append(symbol.getValue()).append('\n');
+        }
+        String body = ".org 0x" + Integer.toHexString(at) + "\n " + instruction + "\n";
+        Firmware built;
+        try {
+            built = m.architecture().assemble(names + body);
+        } catch (RuntimeException withNames) {
+            built = m.architecture().assemble(body);        // a name the assembler cannot take: do without them
+        }
+        for (Firmware.Segment segment : built.segments()) {
+            if (segment.address() == at && segment.data().length > 0) return segment.data();
+        }
+        throw new IllegalArgumentException("that is not an instruction");
+    }
+
+    private static String reason(RuntimeException e) {
+        String message = String.valueOf(e.getMessage()).lines().findFirst().orElse("could not assemble that");
+        return message.replaceFirst("^line \\d+: ", "");
     }
 
     private void input(byte[] data) {

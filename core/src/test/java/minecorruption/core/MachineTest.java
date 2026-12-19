@@ -550,4 +550,34 @@ class MachineTest {
         assertEquals(Machine.State.RUNNING, m.state());
         assertEquals(0, m.redstone().output(RedstonePort.BACK));
     }
+
+    @Test void asmShowsAnInstructionsBytesOrPutsItInMemory() {
+        Machine m = DeviceAndLevelTest.level("door");
+        Debugger d = new Debugger(m);
+        int before = m.bus().read8(0x4400);
+        String shown = d.exec("asm mov #0x1234, r15");
+        assertTrue(shown.startsWith("3f40 3412"), shown);
+        assertEquals(before, m.bus().read8(0x4400), "showing must not change memory");
+        assertTrue(d.exec("asm add r4, r5").startsWith("0554"), "a mnemonic that is also a hex number is still an instruction");
+
+        String stored = d.exec("asm 5000 mov #0x1234, r15");
+        assertTrue(stored.contains("mov #0x1234, r15") && stored.contains("wrote 4 bytes at 5000") && stored.contains("5004"), stored);
+        assertEquals(0x3f, m.bus().read8(0x5000));
+        assertEquals(0x40, m.bus().read8(0x5001));
+
+        // names from the program work, and a jump is relative to where it is put
+        int check = m.firmware().symbols().get("check");
+        d.exec("asm 5004 call #check");
+        assertEquals(check, m.bus().read8(0x5006) | m.bus().read8(0x5007) << 8);
+        d.exec("asm 5010 jmp 0x5010");
+        assertEquals(0xff, m.bus().read8(0x5010));
+        assertEquals(0x3f, m.bus().read8(0x5011));
+        assertTrue(d.exec("dis 5010 1").contains("jmp"));
+
+        String refused = d.exec("asm frobnicate r1");
+        assertTrue(refused.startsWith("error:") && refused.contains("frobnicate"), "nonsense should be refused, and say why: " + refused);
+        assertTrue(d.exec("asm 5000 mov #1").startsWith("error:"), "so should half an instruction");
+        assertEquals(0x3f, m.bus().read8(0x5000), "and a refused instruction must leave memory alone");
+        assertTrue(d.exec("asm").contains("missing argument"));
+    }
 }
