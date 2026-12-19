@@ -80,6 +80,9 @@ Type `help` at the prompt.
   it (and so read its source). Anyone can use its terminal or debug it.
 - Using the **Programmer** on your own plot stake reboots every computer in the plot: all the
   locks shut and their screens cleared.
+- **Supply chests**: an operator marks a chest with `/minecorruption supply add <pos>`, and
+  everyone who opens it gets a fresh copy of its contents. For handing new arrivals their
+  computer, debugger, programmer and stake.
 - **Plot Stake**: plant one to claim the 24 by 24 blocks around it, bottom of the world to the
   top. In a plot only its owner and operators can break or place blocks, open containers or
   edit signs. Visitors can still walk in and use doors, buttons, levers and computers.

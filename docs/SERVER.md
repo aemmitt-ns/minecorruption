@@ -92,6 +92,27 @@ vanilla recipes):
 | Disk (makes 2) | an iron ingot, paper and redstone, anywhere in the grid |
 | Plot Stake | gold nugget over red dye over a stick |
 
+### A supply chest at spawn
+
+So that every arrival can pick up what they need, mark a chest near the spawn point as a
+supply chest:
+
+    /minecorruption supply add <pos>
+
+Everyone who opens it from then on gets a fresh copy of what is in it and takes what they
+like; the chest itself never empties. Marking an empty chest fills it with a starting
+kit: eight computers, a debugger, a programmer, a plot stake and two disks. To hand out
+something else, sneak while opening it (operators only), which opens the real chest, and
+arrange it as you want. A double chest counts as one. Only operators can break a supply
+chest, and it stays open to everyone even inside a plot.
+
+    /minecorruption supply remove <pos>    make it an ordinary chest again
+    /minecorruption supply list            where they are
+
+Stakes can be taken freely, but a player can hold only as many plots as the limit below
+allows (one, unless you change it): planting a second stake is refused and the stake is
+handed back.
+
 Operators can also `/give @s minecorruption:computer` (`debugger`, `programmer`, `disk`,
 `plot_stake`), and find them in the creative Redstone tab.
 

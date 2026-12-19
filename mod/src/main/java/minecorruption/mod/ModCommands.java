@@ -19,7 +19,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * /minecorruption list | flash &lt;pos&gt; &lt;firmware&gt; | secret &lt;pos&gt; &lt;password&gt; | reboot &lt;pos&gt;
- * | open &lt;pos&gt; &lt;players&gt; | disk blank|program &lt;firmware&gt; | drive &lt;pos&gt; lock|unlock|empty|blank|program &lt;firmware&gt; | debug &lt;pos&gt; fresh|live | pack | plots ...
+ * | open &lt;pos&gt; &lt;players&gt; | disk blank|program &lt;firmware&gt; | drive &lt;pos&gt; lock|unlock|empty|blank|program &lt;firmware&gt; | debug &lt;pos&gt; fresh|live | supply add|remove &lt;pos&gt;, supply list | pack | plots ...
  * For whoever builds the map: needs the same permission level as /setblock.
  */
 final class ModCommands {
@@ -140,6 +140,31 @@ final class ModCommands {
                         .then(Commands.argument("pos", BlockPosArgument.blockPos())
                                 .then(Commands.literal("fresh").executes(context -> debugMode(context, false)))
                                 .then(Commands.literal("live").executes(context -> debugMode(context, true)))))
+                .then(Commands.literal("supply")
+                        .then(Commands.literal("add").then(Commands.argument("pos", BlockPosArgument.blockPos()).executes(context -> {
+                            BlockPos pos = BlockPosArgument.getLoadedBlockPos(context, "pos");
+                            String problem = Supplies.of(context.getSource().getLevel()).add(context.getSource().getLevel(), pos);
+                            if (problem != null) {
+                                context.getSource().sendFailure(Component.literal(problem));
+                                return 0;
+                            }
+                            context.getSource().sendSuccess(() -> Component.literal("That is now a supply chest: everyone who opens it gets a copy of what is in it. "
+                                    + "Sneak while opening it to change what it holds."), true);
+                            return 1;
+                        })))
+                        .then(Commands.literal("remove").then(Commands.argument("pos", BlockPosArgument.blockPos()).executes(context -> {
+                            boolean was = Supplies.of(context.getSource().getLevel()).remove(context.getSource().getLevel(), BlockPosArgument.getBlockPos(context, "pos"));
+                            if (!was) context.getSource().sendFailure(Component.literal("That is not a supply chest."));
+                            else context.getSource().sendSuccess(() -> Component.literal("That is an ordinary chest again."), true);
+                            return was ? 1 : 0;
+                        })))
+                        .then(Commands.literal("list").executes(context -> {
+                            java.util.Set<BlockPos> all = Supplies.of(context.getSource().getLevel()).all();
+                            StringBuilder out = new StringBuilder(all.isEmpty() ? "No supply chests in this dimension." : "Supply chests here:");
+                            for (BlockPos pos : all) out.append("\n  ").append(pos.toShortString());
+                            context.getSource().sendSuccess(() -> Component.literal(out.toString()), false);
+                            return all.size();
+                        })))
                 .then(Commands.literal("pack").executes(ModCommands::pack))
                 .then(Commands.literal("plots")
                         .then(Commands.literal("list").executes(context -> {

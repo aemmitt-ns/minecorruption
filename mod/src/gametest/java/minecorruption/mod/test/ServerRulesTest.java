@@ -141,6 +141,41 @@ public class ServerRulesTest implements FabricClientGameTest {
                     "and shut what they had opened");
             server.runCommand("item replace entity @p weapon.mainhand with minecraft:air");
 
+            // a supply chest, in someone else's plot: everyone who opens it gets a full copy, and it never empties
+            BlockPos chest = new BlockPos(110, 200, 100);
+            server.runCommand("setblock 110 200 100 minecraft:chest[facing=east]");
+            server.runCommand("minecorruption supply add 110 200 100");
+            server.runCommand("tp @p 112.5 200 100.5 90 20");
+            ctx.waitTicks(10);
+            for (int visit = 0; visit < 2; visit++) {
+                ctx.getInput().lookAt(chest);
+                ctx.waitTicks(2);
+                ctx.getInput().pressMouse(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT);
+                ctx.waitTicks(10);
+                String got = server.computeOnServer(s -> {
+                    var player = s.getPlayerList().getPlayers().get(0);
+                    if (!(player.containerMenu instanceof net.minecraft.world.inventory.ChestMenu menu)) return "no chest window (" + player.containerMenu.getClass().getSimpleName() + ")";
+                    StringBuilder all = new StringBuilder();
+                    for (int slot = 0; slot < 27; slot++) {
+                        var stack = menu.getContainer().getItem(slot);
+                        if (!stack.isEmpty()) all.append(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath()).append('x').append(stack.getCount()).append(' ');
+                    }
+                    menu.getContainer().clearContent();         // take the lot
+                    return all.toString();
+                });
+                check(got.equals("computerx8 debuggerx1 programmerx1 plot_stakex1 diskx1 diskx1 "), "visit " + visit + ": a supply chest should hand out the full kit, gave: " + got);
+                if (visit == 0) ctx.takeScreenshot("r2-supply-chest");
+                ctx.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE);
+                ctx.waitTicks(5);
+            }
+            check(server.computeOnServer(s -> ((net.minecraft.world.Container) s.overworld().getBlockEntity(chest)).getItem(0).getCount()) == 8,
+                    "and the chest itself should be untouched");
+            // however many stakes someone takes, they can hold one plot
+            String second = server.computeOnServer(s -> Plots.of(s.overworld()).claim(s, s.getPlayerList().getPlayers().get(0).getUUID(), "Tester", new BlockPos(300, 200, 300), false));
+            check(second != null && second.contains("already have a plot"), "a second plot should be refused: " + second);
+            server.runCommand("minecorruption supply remove 110 200 100");
+            check(server.computeOnServer(s -> minecorruption.mod.Supplies.of(s.overworld()).all().isEmpty()), "removing it should make it an ordinary chest again");
+
             // reloading datapacks does not disturb a computer whose firmware has not changed
             server.runCommand("setblock 114 200 104 minecorruption:computer[facing=north]");
             server.runCommand("minecorruption flash 114 200 104 minecorruption:notes");

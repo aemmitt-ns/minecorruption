@@ -20,6 +20,7 @@ public final class Minecorruption implements ModInitializer {
     @Override public void onInitialize() {
         ModContent.init();
         Net.init();
+        Supplies.init();        // before Protection: a supply chest is open to everyone, even in a plot
         Protection.init();
         ResourceLoader.get(PackType.SERVER_DATA).registerReloadListener(id("firmware"), new FirmwareRegistry());
         CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> ModCommands.register(dispatcher));
