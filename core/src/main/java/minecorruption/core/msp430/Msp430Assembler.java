@@ -24,7 +24,7 @@ import minecorruption.core.Rng;
  * Expressions are numbers, 'c' characters and symbols joined by + and -.
  * Directives: .org .word .byte .ascii .asciz .space .align .equ
  * <p>
- * The device registers (RS_IN_*, RS_OUT_*, CON_*, RNG, HSM_*, MPU_*, DISK_*, TIMER_*) are predefined.
+ * The device registers (RS_IN_*, RS_OUT_*, and the face numbers FACE_FRONT to FACE_BOTTOM; CON_*, RNG, HSM_*, MPU_*, DISK_*, TIMER_*) are predefined.
  */
 public final class Msp430Assembler {
     public static final class AsmException extends RuntimeException {
@@ -91,6 +91,7 @@ public final class Msp430Assembler {
             String face = RedstonePort.FACES.get(f).toUpperCase(Locale.ROOT);
             predefined.put("RS_IN_" + face, rs + RedstonePort.IN + f);
             predefined.put("RS_OUT_" + face, rs + RedstonePort.OUT + f);
+            predefined.put("FACE_" + face, f);      // the face's number, for code that takes one: RS_OUT(r15)
         }
         predefined.put("CON_TX", con + Console.TX);
         predefined.put("CON_BUF", con + Console.BUF);

@@ -1,0 +1,11 @@
+00002000 B pos
+00002002 B wordn
+00002004 B wordc
+00002006 B letterc
+00004400 T _start
+0000440e T main
+0000445a T count_words
+00004692 T _mc_puts
+000046a0 T _mc_gets
+000046ba T _mc_pulse
+000046f0 T _mc_reboot

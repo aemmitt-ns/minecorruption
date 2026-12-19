@@ -1,0 +1,6 @@
+00004400 T _start
+0000440e T main
+000044a6 T _mc_puts
+000044b4 T _mc_gets
+000044ce T _mc_pulse
+00004504 T _mc_reboot

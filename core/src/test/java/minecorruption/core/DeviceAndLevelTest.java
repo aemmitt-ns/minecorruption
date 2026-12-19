@@ -286,7 +286,7 @@ class DeviceAndLevelTest {
 
     @Test void theStartersPulseHelperWorksOnAnyFaceForAnyTime() {
         Machine m = new Machine(ARCH, ARCH.assemble(starter().replace("start:  mov   #0x4400, sp\n",
-                "start:  mov   #0x4400, sp\n        mov   #5, r15\n        mov   #9, r14\n        mov   #7, r13\n        call  #pulse\n        mov   #0x5a5a, r9\n")));
+                "start:  mov   #0x4400, sp\n        mov   #FACE_BOTTOM, r15\n        mov   #9, r14\n        mov   #7, r13\n        call  #pulse\n        mov   #0x5a5a, r9\n")));
         m.run(BIG);
         assertEquals(9, m.redstone().output(RedstonePort.BOTTOM));
         for (int face = 0; face < 5; face++) assertEquals(0, m.redstone().output(face), "only the bottom face should be on");

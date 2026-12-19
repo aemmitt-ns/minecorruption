@@ -29,7 +29,7 @@ again:  mov   #ask, r15
 
         mov   #yes, r15
         call  #puts
-        mov   #1, r15               ; which face: 0 front, 1 back, 2 left, 3 right, 4 top, 5 bottom
+        mov   #FACE_BACK, r15       ; which face: FACE_FRONT, _BACK, _LEFT, _RIGHT, _TOP or _BOTTOM
         mov   #15, r14              ; how strong: 0 is off, 15 is full strength
         mov   #3, r13               ; for how many seconds
         call  #pulse                ; signal on, wait, signal off
@@ -113,7 +113,8 @@ sleep:  mov   r15, &TIMER_TICKS
 
 ; pulse: put a signal out of one face for a while, then turn it off again: a door that
 ; opens, lets someone through, and shuts behind them.
-;   r15 = which face (0 front, 1 back, 2 left, 3 right, 4 top, 5 bottom)
+;   r15 = which face: FACE_FRONT, FACE_BACK, FACE_LEFT, FACE_RIGHT, FACE_TOP or FACE_BOTTOM
+;         (the numbers 0 to 5, in that order)
 ;   r14 = how strong (1 to 15),  r13 = for how many seconds
 pulse:  mov.b r14, RS_OUT(r15)      ; on
         add   r13, r13              ; seconds into ticks, 20 to the second: 4 times...

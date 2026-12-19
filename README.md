@@ -278,7 +278,9 @@ A face powers whatever is against it, and powers a solid block against it the wa
 or repeater would: dust, doors and lamps touching that block respond. So a computer standing
 on a floor block reaches things under the floor through its bottom face.
 A face that drives redstone dust reads its own signal back on that face's input.
-The assembler predefines all of these names.
+The assembler predefines all of these names, and `FACE_FRONT`, `FACE_BACK`, `FACE_LEFT`,
+`FACE_RIGHT`, `FACE_TOP` and `FACE_BOTTOM` for the face numbers 0 to 5, for code that takes
+a face as a value (`mov.b r14, RS_OUT(r15)`).
 
 ## Layout
 
