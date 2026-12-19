@@ -499,4 +499,39 @@ class MachineTest {
         assertEquals(0x4400, view.code().get(1).address());
         assertEquals("start", view.code().get(1).label());
     }
+
+    @Test void aFreshRunSharesNothingTheLiveRunHasDone() {
+        Machine live = new Machine(DeviceAndLevelTest.ARCH, DeviceAndLevelTest.ARCH.assemble("""
+                        .org  0x4400
+                start:  mov   #0x4400, sp
+                        mov   &RNG, &0x2000        ; something this run made up
+                        mov   #0x1234, r9
+                        mov   #0x3000, &CON_BUF
+                        mov   #8, &CON_LEN
+                        mov.b #1, &CON_CTL
+                        jmp   start
+                        .org  0xfffe
+                        .word start
+                """));
+        live.rng().setSeed(5);
+        live.redstone().setInput(RedstonePort.LEFT, 7);
+        live.drive().insert(new Disk("note".getBytes()));
+        live.run(100_000);
+        assertEquals(Machine.State.WAITING_INPUT, live.state());
+        int secret = live.bus().read8(0x2000) | live.bus().read8(0x2001) << 8;
+        assertTrue(secret != 0);
+
+        Machine fresh = live.fresh();
+        assertEquals(Machine.State.RUNNING, fresh.state(), "a fresh run starts at power-on");
+        assertEquals(0, fresh.steps());
+        assertEquals(0, fresh.cpu().register(9));
+        assertEquals(0, fresh.bus().read8(0x2000) | fresh.bus().read8(0x2001), "nothing the live run stored may come across");
+        assertEquals(7, fresh.redstone().input(RedstonePort.LEFT), "the signals arriving now do");
+        assertEquals('n', fresh.drive().disk().data()[0]);
+        assertTrue(fresh.drive().disk() != live.drive().disk(), "the disk is a copy");
+
+        Machine mirror = live.mirror();
+        assertEquals(secret, mirror.bus().read8(0x2000) | mirror.bus().read8(0x2001) << 8, "a mirror, by contrast, has it all");
+        assertEquals(0x1234, mirror.cpu().register(9));
+    }
 }

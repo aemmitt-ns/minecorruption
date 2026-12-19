@@ -77,7 +77,7 @@ public final class EditorScreen extends GridScreen {
         status = message;
         statusIsError = !ok;
         if (ok) {
-            if (installing) modified = false;       // "To disk" and "Lock drive" also answer here, and install nothing
+            if (installing) modified = false;       // "To disk", "Drive" and "Debug" also answer here, and install nothing
         } else if (line > 0) {
             page = 0;
             docs[0].row = line - 1;
@@ -149,12 +149,12 @@ public final class EditorScreen extends GridScreen {
 
     // ---- the row of buttons under the window ---------------------------------
 
-    private static final String[] BUTTONS = {"Install", "To disk", "Source", "Hints", "Password", "Lock drive", "Close"};
-    private static final int FIRST_PAGE_BUTTON = 2, LOCK_BUTTON = 5;
+    private static final String[] BUTTONS = {"Install", "To disk", "Source", "Hints", "Password", "Drive", "Debug", "Close"};
+    private static final int FIRST_PAGE_BUTTON = 2, PAGES_END = 5, LOCK_BUTTON = 5, DEBUG_BUTTON = 6;
     @Override protected String[] buttonLabels() { return BUTTONS; }
 
     /** The page being shown stays lit. */
-    @Override protected boolean buttonLit(int index) { return index - FIRST_PAGE_BUTTON == page; }
+    @Override protected boolean buttonLit(int index) { return index < PAGES_END && index - FIRST_PAGE_BUTTON == page; }
 
     @Override protected void pressButton(int index) {
         if (index == 0) {
@@ -164,8 +164,10 @@ public final class EditorScreen extends GridScreen {
             status = "Assembling...";
             statusIsError = false;
             ClientPlayNetworking.send(new Net.WriteDisk(pos, docs[0].text()));
-        } else if (index == LOCK_BUTTON) {
+        } else if (index == LOCK_BUTTON) {            // locks or unlocks the drive; the answer says which
             ClientPlayNetworking.send(new Net.DriveLock(pos));
+        } else if (index == DEBUG_BUTTON) {           // what a debugger starts from: a new run, or this one as it stands
+            ClientPlayNetworking.send(new Net.DebugMode(pos));
         } else if (index == BUTTONS.length - 1) {
             close();
         } else {

@@ -34,7 +34,11 @@ Type `help` at the prompt.
 - Right-click the computer for its terminal. Type a line and press Enter; `\xNN` enters a raw byte.
   The Reboot button restarts the computer at any time, including while it is waiting for input.
 - Right-click it holding the debugger for a debugger on a private copy of the machine.
-  Nothing done there reaches the real block.
+  Nothing done there reaches the real block. The copy is a new run of the same program, taken
+  to its first prompt, so it knows nothing the real computer has worked out or drawn at
+  random since it started. A computer's owner can switch that computer to hand over its
+  present state instead (the editor's Debug button, or `/minecorruption debug <pos> live`),
+  for when following the real run is the point.
   With enough room it shows panes: code around the current instruction, registers, memory,
   redstone and the stack (with return addresses named), and whatever changed on the last
   step highlighted. F4 steps backwards; `watch` stops the program when a register or memory
@@ -64,7 +68,7 @@ Type `help` at the prompt.
   copy of its disk, and `disk` in the debugger shows what is on it.
 - The editor's **To disk** button assembles the program and writes it onto the disk in the
   drive instead of installing it. A computer running the `boot` firmware (the loader) runs
-  whatever program disk is put in it. **Lock drive** makes the disk in a computer yours
+  whatever program disk is put in it. The **Drive** button locks the drive, which makes the disk in a computer yours
   alone to change, so a level's disk cannot be walked off with.
 - Breaking a computer does not lose what is in it. If it holds a program of its own, a
   password, other firmware or a locked drive, the item that drops carries all of that (its
@@ -247,8 +251,9 @@ program's bytes; anything that fits in the 4088 bytes left can go on one.
 from a command or a function.
 
 The security module's password is set per block with `/minecorruption secret` and is never in
-the machine's memory. A debugger mirror gets neither the password nor the random generator's
-state, so it can't be used to read one or predict the other.
+the machine's memory. A debugger's copy gets neither the password nor the random generator's
+state, so it can't be used to read one or predict the other; and unless the computer is set
+to `debug live`, it is a new run that has none of the real one's memory either.
 
 A face powers whatever is against it, and powers a solid block against it the way a lever
 or repeater would: dust, doors and lamps touching that block respond. So a computer standing

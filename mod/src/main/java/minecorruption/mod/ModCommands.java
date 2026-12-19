@@ -19,7 +19,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * /minecorruption list | flash &lt;pos&gt; &lt;firmware&gt; | secret &lt;pos&gt; &lt;password&gt; | reboot &lt;pos&gt;
- * | open &lt;pos&gt; &lt;players&gt; | disk blank|program &lt;firmware&gt; | drive &lt;pos&gt; lock|unlock|empty|blank|program &lt;firmware&gt; | pack | plots ...
+ * | open &lt;pos&gt; &lt;players&gt; | disk blank|program &lt;firmware&gt; | drive &lt;pos&gt; lock|unlock|empty|blank|program &lt;firmware&gt; | debug &lt;pos&gt; fresh|live | pack | plots ...
  * For whoever builds the map: needs the same permission level as /setblock.
  */
 final class ModCommands {
@@ -136,6 +136,10 @@ final class ModCommands {
                                             context.getSource().sendSuccess(() -> Component.literal("Program disk put in the drive."), true);
                                             return 1;
                                         })))))
+                .then(Commands.literal("debug")
+                        .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                                .then(Commands.literal("fresh").executes(context -> debugMode(context, false)))
+                                .then(Commands.literal("live").executes(context -> debugMode(context, true)))))
                 .then(Commands.literal("pack").executes(ModCommands::pack))
                 .then(Commands.literal("plots")
                         .then(Commands.literal("list").executes(context -> {
@@ -205,6 +209,15 @@ final class ModCommands {
         ServerPlayer player = context.getSource().getPlayerOrException();
         net.minecraft.world.item.ItemStack stack = DiskItem.stack(disk);
         if (!player.addItem(stack)) net.minecraft.world.Containers.dropItemStack(player.level(), player.getX(), player.getY(), player.getZ(), stack);
+        return 1;
+    }
+
+    private static int debugMode(CommandContext<CommandSourceStack> context, boolean live) throws CommandSyntaxException {
+        ComputerBlockEntity computer = computerAt(context);
+        if (computer == null) return 0;
+        computer.setDebugLive(live);
+        context.getSource().sendSuccess(() -> Component.literal(live ? "Debuggers on that computer copy it as it stands."
+                : "Debuggers on that computer start a new run of its program."), true);
         return 1;
     }
 

@@ -54,6 +54,7 @@ public final class ComputerBlockEntity extends BlockEntity {
     private Disk disk;                    // in the drive, or null
     private int seenGeneration = FirmwareRegistry.generation();
     private boolean driveLocked;          // only whoever may program this computer can change its disk
+    private boolean debugLive;            // the debugger copies this run as it stands, instead of starting a new one
 
     private final Host world = new Host() {
         @Override public void consoleOutput(int ch) {
@@ -162,7 +163,7 @@ public final class ComputerBlockEntity extends BlockEntity {
 
     /** Whether there is anything here that would be lost if the block simply vanished. */
     boolean hasContents() {
-        return source != null || !secret.isEmpty() || driveLocked || !firmwareId.equals(Minecorruption.id("tutorial"));
+        return source != null || !secret.isEmpty() || driveLocked || debugLive || !firmwareId.equals(Minecorruption.id("tutorial"));
     }
 
     /**
@@ -263,12 +264,30 @@ public final class ComputerBlockEntity extends BlockEntity {
                 "Wrote " + made.used() + " bytes to the disk. A computer running the loader (boot) will run it."));
     }
 
-    /** The editor's "Lock drive": while locked, only someone who may program this computer can change its disk. */
+    /** The editor's "Drive": while locked, only someone who may program this computer can change its disk. */
     void toggleDriveLock(ServerPlayer player) {
         if (!mayProgram(player) || !isNear(player)) return;
         setDriveLocked(!driveLocked);
         ServerPlayNetworking.send(player, new Net.EditorResult(worldPosition, true, 0,
                 driveLocked ? "Drive locked: only you can put a disk in or take it out." : "Drive unlocked: anyone can change the disk."));
+    }
+
+    /** The editor's "Debug": whether a debugger gets a new run of the program (the usual way) or a copy of this run as it stands. */
+    void toggleDebugMode(ServerPlayer player) {
+        if (!mayProgram(player) || !isNear(player)) return;
+        setDebugLive(!debugLive);
+        ServerPlayNetworking.send(player, new Net.EditorResult(worldPosition, true, 0, debugLive
+                ? "Debuggers now copy this computer as it stands: memory, registers and all."
+                : "Debuggers now start a new run of the program, and see nothing of this one."));
+    }
+
+    void setDebugLive(boolean live) {
+        debugLive = live;
+        setChanged();
+    }
+
+    public boolean debugLive() {
+        return debugLive;
     }
 
     void setDriveLocked(boolean locked) {
@@ -527,6 +546,7 @@ public final class ComputerBlockEntity extends BlockEntity {
         out.putString("secret", secret);
         if (owner != null) out.putString("owner", owner.toString());
         out.putBoolean("drive_locked", driveLocked);
+        out.putBoolean("debug_live", debugLive);
         if (disk != null) {
             out.store("disk", Codec.BYTE_BUFFER, ByteBuffer.wrap(java.util.Arrays.copyOf(disk.data(), disk.used())));
             out.putString("disk_label", disk.label());
@@ -559,6 +579,7 @@ public final class ComputerBlockEntity extends BlockEntity {
         }
         source = in.getString("source").orElse(null);
         driveLocked = in.getBooleanOr("drive_locked", false);
+        debugLive = in.getBooleanOr("debug_live", false);
         disk = in.read("disk", Codec.BYTE_BUFFER).map(buffer -> {
             byte[] bytes = new byte[Math.min(buffer.remaining(), Disk.SIZE)];
             buffer.duplicate().get(bytes);

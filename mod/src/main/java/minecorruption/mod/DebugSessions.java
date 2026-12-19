@@ -30,13 +30,25 @@ public final class DebugSessions {
             player.sendSystemMessage(Component.literal("This computer has no firmware to debug."));
             return;
         }
-        Debugger debugger = new Debugger(live.mirror());
+        // Usually a new run of the same program: nothing the real computer has worked out or drawn at
+        // random comes along. A computer can be set to hand over its present state instead.
+        boolean asItStands = computer.debugLive();
+        Debugger debugger = new Debugger(asItStands ? live.mirror() : live.fresh());
         debugger.setRunBudget(STEPS_PER_COMMAND);
         BlockPos pos = computer.getBlockPos();
         SESSIONS.put(player.getUUID(), new Session(pos, debugger));
-        String banner = "mirroring device to debugger for local analysis... done.\n"
-                + "this is a copy: nothing you do here reaches the real device.\n"
-                + "type help for commands.\n\n" + debugger.describe();
+        String banner;
+        if (asItStands) {
+            banner = "mirroring device to debugger for local analysis... done.\n"
+                    + "this is a copy of the device as it stands: nothing you do here reaches the real one.\n"
+                    + "type help for commands.\n\n" + debugger.describe();
+        } else {
+            // run it to where a player would meet it: its first prompt, or wherever it stops by itself
+            String ran = debugger.exec("c");
+            banner = "starting a copy of this device's program for local analysis... done.\n"
+                    + "this is a new run: it shares nothing with the real device, and nothing you do here reaches it.\n"
+                    + "it has run to its first stop; reset starts it from power-on. type help for commands.\n\n" + ran;
+        }
         if (!ModClients.hasMod(player)) {
             VanillaUi.openDebugger(player, pos, "debugger: " + computer.title(), banner, debugger);
             return;

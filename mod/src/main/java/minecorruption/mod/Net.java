@@ -124,6 +124,14 @@ public final class Net {
         @Override public Type<DriveLock> type() { return TYPE; }
     }
 
+    /** Client to server, from the editor: switch what a debugger on this computer starts from. */
+    public record DebugMode(BlockPos pos) implements CustomPacketPayload {
+        public static final Type<DebugMode> TYPE = new Type<>(Minecorruption.id("debug_mode"));
+        public static final StreamCodec<ByteBuf, DebugMode> CODEC = StreamCodec.composite(BlockPos.STREAM_CODEC, DebugMode::pos, DebugMode::new);
+
+        @Override public Type<DebugMode> type() { return TYPE; }
+    }
+
     /** Client to server: the terminal was closed. */
     public record Close(BlockPos pos, boolean debugger) implements CustomPacketPayload {
         public static final Type<Close> TYPE = new Type<>(Minecorruption.id("close"));
@@ -148,6 +156,7 @@ public final class Net {
         PayloadTypeRegistry.serverboundPlay().register(Reboot.TYPE, Reboot.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(Eject.TYPE, Eject.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(DriveLock.TYPE, DriveLock.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(DebugMode.TYPE, DebugMode.CODEC);
         PayloadTypeRegistry.serverboundPlay().registerLarge(WriteDisk.TYPE, WriteDisk.CODEC, 200_000);
 
         ServerPlayNetworking.registerGlobalReceiver(Input.TYPE, (payload, context) -> {
@@ -178,6 +187,9 @@ public final class Net {
         });
         ServerPlayNetworking.registerGlobalReceiver(DriveLock.TYPE, (payload, context) -> {
             if (computer(context.player(), payload.pos()) instanceof ComputerBlockEntity computer) computer.toggleDriveLock(context.player());
+        });
+        ServerPlayNetworking.registerGlobalReceiver(DebugMode.TYPE, (payload, context) -> {
+            if (computer(context.player(), payload.pos()) instanceof ComputerBlockEntity computer) computer.toggleDebugMode(context.player());
         });
         ServerPlayNetworking.registerGlobalReceiver(WriteDisk.TYPE, (payload, context) -> {
             if (computer(context.player(), payload.pos()) instanceof ComputerBlockEntity computer) computer.programToDisk(context.player(), payload.source());

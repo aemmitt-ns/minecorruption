@@ -157,6 +157,20 @@ public class TerminalClientTest implements FabricClientGameTest {
         check(look(server, COMPUTER).equals("idle/true"), "a finished computer emitting a signal should be idle and lit: " + look(server, COMPUTER));
         ctx.takeScreenshot("4-world-open");
 
+        // The lock has been opened and its program has finished. A debugger starts a new run of the
+        // program all the same, at its first prompt; set to copy the computer as it stands, it shows it finished.
+        server.runCommand("item replace entity @p weapon.mainhand with minecorruption:debugger");
+        ctx.waitTicks(5);
+        check(debuggerStatus(ctx, input).equals("waiting for input"), "a debugger should start a new run, not pick up the finished one");
+        server.runCommand("minecorruption debug 0 200 3 live");
+        String asItStands = debuggerStatus(ctx, input);
+        check(asItStands.equals("finished"), "set to live, a debugger should copy the computer as it stands: " + asItStands);
+        server.runCommand("minecorruption debug 0 200 3 fresh");
+        check(debuggerStatus(ctx, input).equals("waiting for input"), "and set back, start a new run again");
+        check(signal(server) == 15, "none of which touches the real computer");
+        server.runCommand("item replace entity @p weapon.mainhand with minecraft:air");
+        ctx.waitTicks(3);
+
         // reboot, then look at it in the debugger; the debugger must not open the door
         server.runCommand("minecorruption reboot 0 200 3");
         ctx.waitTicks(10);
@@ -390,6 +404,19 @@ public class TerminalClientTest implements FabricClientGameTest {
 
     private static ComputerBlockEntity computer(MinecraftServer server, BlockPos pos) {
         return (ComputerBlockEntity) server.overworld().getBlockEntity(pos);
+    }
+
+    /** Opens a debugger on the computer, reads its status line, and closes it again. */
+    private static String debuggerStatus(ClientGameTestContext ctx, TestInput input) {
+        input.lookAt(COMPUTER);
+        ctx.waitTicks(2);
+        input.pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+        ctx.waitForScreen(TerminalScreen.class);
+        ctx.waitTicks(10);
+        String status = ctx.computeOnClient(c -> ((TerminalScreen) c.gui.screen()).view().status());
+        input.pressKey(InputConstants.KEY_ESCAPE);
+        ctx.waitTicks(5);
+        return status;
     }
 
     private static void check(boolean ok, String message) {

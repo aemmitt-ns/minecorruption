@@ -124,7 +124,10 @@ Each player may hold one plot by default.
 Whoever places a computer owns it. Only an
 owner or an operator can open the editor on it, which also means only they can read its
 program's source. Anyone can use its terminal, and anyone can debug it: the debugger
-works on a private copy, so nothing done there affects the real computer.
+works on a private copy, so nothing done there affects the real computer. That copy is
+normally a new run of the program, which knows nothing the real one has stored since it
+started (a number it rolled, say). `debug <pos> live` makes debuggers copy that computer's
+memory and registers as they stand instead; `fresh` puts it back.
 
 A broken computer drops as an item with its program, password and settings inside, and
 placing that item restores them; it keeps its owner wherever it is put down. A computer
@@ -133,7 +136,7 @@ stands in. Removing one with `/setblock` or `/fill` drops nothing, so its progra
 break it by hand if you want to keep it.
 
 A computer's drive takes one disk. Anyone can put a disk in or take it out unless the
-drive is locked (the editor's Lock drive button, or the command below), so lock the drive
+drive is locked (the editor's Drive button, or the command below), so lock the drive
 of any level that depends on its disk.
 
 Operator commands (the same permission as `/setblock`):
@@ -145,6 +148,7 @@ Operator commands (the same permission as `/setblock`):
     /minecorruption open <pos> <players>              open a computer's terminal for players
     /minecorruption disk blank                        give yourself a blank disk
     /minecorruption disk program <firmware>           give yourself a disk with that program on it
+    /minecorruption debug <pos> fresh | live          what a debugger there starts from (fresh unless set)
     /minecorruption drive <pos> lock | unlock         whether only owners may change the disk
     /minecorruption drive <pos> empty | blank         take the disk out, or put a blank one in
     /minecorruption drive <pos> program <firmware>    put a program disk in

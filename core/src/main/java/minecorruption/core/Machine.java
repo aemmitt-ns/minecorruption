@@ -279,6 +279,20 @@ public final class Machine {
         return copy;
     }
 
+    /**
+     * A new run of the same program, attached to no host: as if a second computer with the same
+     * firmware had just been switched on beside this one. Nothing of this machine's memory,
+     * registers or progress goes with it, so whatever this run has worked out or drawn at random
+     * stays private to it. It does get the redstone signals arriving now and a copy of the disk
+     * in the drive, since a program may need either to run at all.
+     */
+    public Machine fresh() {
+        Machine copy = new Machine(arch, firmware);
+        for (int face = 0; face < RedstonePort.FACES.size(); face++) copy.redstone.setInput(face, redstone.input(face));
+        if (drive.disk() != null) copy.drive.insert(drive.disk().copy());
+        return copy;
+    }
+
     public Architecture architecture() { return arch; }
     public Firmware firmware() { return firmware; }
     public Bus bus() { return bus; }
