@@ -13,12 +13,12 @@ import java.util.TreeSet;
 public final class Machine {
     public enum State { RUNNING, WAITING_INPUT, HALTED, FAULTED }
 
-    public enum Stop { BUDGET, BREAKPOINT, WATCHPOINT, WAITING_INPUT, HALTED, FAULTED }
+    public enum Stop { BUDGET, BREAKPOINT, WATCHPOINT, WAITING_INPUT, HALTED, FAULTED, SLEEPING }
 
     /** Something to stop on when it changes: a register, or {@code length} bytes of memory. */
     public record Watch(boolean register, int target, int length) {}
 
-    private static final int MAGIC = 0x4D434F52, VERSION = 4;   // "MCOR"
+    private static final int MAGIC = 0x4D434F52, VERSION = 5;   // "MCOR"
 
     private final Architecture arch;
     private final Firmware firmware;
@@ -30,6 +30,7 @@ public final class Machine {
     private final Hsm hsm;
     private final Mpu mpu;
     private final DiskDrive drive;
+    private final Timer timer = new Timer();
     private final Set<Integer> breakpoints = new TreeSet<>();
     private State state;
     private String faultMessage;
@@ -53,6 +54,7 @@ public final class Machine {
         bus.map(arch.ioBase() + 0x40, mpu);
         drive = new DiskDrive(bus);
         bus.map(arch.ioBase() + 0x50, drive);
+        bus.map(arch.ioBase() + 0x60, timer);
         bus.setGuard(mpu);
         cpu = arch.createCpu(bus);
         reset();
@@ -67,6 +69,7 @@ public final class Machine {
         hsm.reset();
         mpu.reset();
         drive.reset();
+        timer.reset();
         cpu.reset();
         state = State.RUNNING;
         faultMessage = null;
@@ -165,6 +168,7 @@ public final class Machine {
                 case FAULTED -> { return Stop.FAULTED; }
                 default -> {}
             }
+            if (timer.sleeping()) return Stop.SLEEPING;
             if (budget-- <= 0) return Stop.BUDGET;
             if (!resumingFromBreakpoint && breakpoints.contains(cpu.pc())) {
                 resumingFromBreakpoint = true;
@@ -177,13 +181,13 @@ public final class Machine {
 
     /** Executes one instruction, ignoring breakpoints. Does nothing unless the machine is running. */
     public void step() {
-        if (state != State.RUNNING) return;
+        if (state != State.RUNNING || timer.sleeping()) return;
         resumingFromBreakpoint = false;
         if (history != null) history.begin();
         try {
             cpu.step();
             steps++;
-            if (cpu.halted()) state = State.HALTED;
+            if (cpu.halted() || timer.rebootRequested()) state = State.HALTED;     // a reboot is for the host to carry out
             else if (console.waiting()) state = State.WAITING_INPUT;
         } catch (CpuFault f) {
             state = State.FAULTED;
@@ -237,6 +241,7 @@ public final class Machine {
             else hsm.saveLegacy(out);
             mpu.save(out);
             if (version >= 3) drive.save(out);
+            if (version >= 5) timer.save(out);
             out.write(bus.ram());
             return bytes.toByteArray();
         } catch (IOException e) {
@@ -265,6 +270,8 @@ public final class Machine {
             mpu.load(in);
             if (version >= 3) drive.load(in);       // version 2 is from before there was a drive
             else drive.reset();
+            if (version >= 5) timer.load(in);       // version 5 added the timer
+            else timer.reset();
             in.readFully(bus.ram());
             resumingFromBreakpoint = false;
             if (history != null) history.clear();
@@ -281,6 +288,7 @@ public final class Machine {
      */
     public Machine mirror() {
         Machine copy = new Machine(arch, firmware);
+        copy.timer.setInstant(true);        // nobody keeps time for a copy
         copy.restore(snapshot());
         if (drive.disk() != null) copy.drive.insert(drive.disk().copy());
         return copy;
@@ -295,10 +303,46 @@ public final class Machine {
      */
     public Machine fresh() {
         Machine copy = new Machine(arch, firmware);
+        copy.timer.setInstant(true);
         for (int face = 0; face < RedstonePort.FACES.size(); face++) copy.redstone.setInput(face, redstone.input(face));
         if (drive.disk() != null) copy.drive.insert(drive.disk().copy());
         return copy;
     }
+
+    // ---- time ---------------------------------------------------------------------
+
+    /** One game tick has passed. Whoever runs the machine calls this twenty times a second. */
+    public void tick() {
+        timer.tick();
+    }
+
+    /** True while the program has asked to wait: it runs no instructions until enough ticks have passed. */
+    public boolean sleeping() {
+        return timer.sleeping();
+    }
+
+    /**
+     * For a machine nobody keeps time for (a debugger's copy, a test): a sleep is over the
+     * moment it starts, and only the clock moves on.
+     */
+    public void setInstantSleep(boolean instant) {
+        timer.setInstant(instant);
+    }
+
+    /** Ticks of sleep skipped so far under {@link #setInstantSleep}. */
+    public long sleepSkipped() {
+        return timer.skipped();
+    }
+
+    /**
+     * True once the program has asked to be restarted. The machine has stopped; it is for
+     * whoever runs it to call {@link #reset()}, along with whatever else a restart means there.
+     */
+    public boolean rebootRequested() {
+        return timer.rebootRequested();
+    }
+
+    public Timer timer() { return timer; }
 
     public Architecture architecture() { return arch; }
     public Firmware firmware() { return firmware; }

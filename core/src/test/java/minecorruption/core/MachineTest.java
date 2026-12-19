@@ -580,4 +580,75 @@ class MachineTest {
         assertEquals(0x3f, m.bus().read8(0x5000), "and a refused instruction must leave memory alone");
         assertTrue(d.exec("asm").contains("missing argument"));
     }
+
+    // ---- the timer ---------------------------------------------------------------
+
+    static final String PULSE = """
+                    .org  0x4400
+            start:  mov   #0x4400, sp
+                    mov.b #15, &RS_OUT_BACK
+                    mov   #60, &TIMER_TICKS
+                    mov.b #1, &TIMER_CTL            ; three seconds
+                    mov.b #0, &RS_OUT_BACK
+                    mov   &TIMER_NOW, r9
+                    mov.b #2, &TIMER_CTL            ; and start over
+                    jmp   start
+                    .org  0xfffe
+                    .word start
+            """;
+
+    @Test void sleepingCostsNothingAndEndsWhenTheTicksHavePassed() {
+        Machine m = new Machine(DeviceAndLevelTest.ARCH, DeviceAndLevelTest.ARCH.assemble(PULSE));
+        assertEquals(Machine.Stop.SLEEPING, m.run(100_000));
+        long steps = m.steps();
+        assertEquals(15, m.redstone().output(RedstonePort.BACK));
+        for (int tick = 0; tick < 59; tick++) {
+            m.tick();
+            assertEquals(Machine.Stop.SLEEPING, m.run(100_000), "still asleep at tick " + tick);
+        }
+        assertEquals(steps, m.steps(), "a sleeping machine runs no instructions");
+        assertEquals(15, m.redstone().output(RedstonePort.BACK));
+        m.tick();
+        assertEquals(Machine.Stop.HALTED, m.run(100_000));
+        assertEquals(0, m.redstone().output(RedstonePort.BACK), "after the sleep the program carries on");
+        assertEquals(60, m.cpu().register(9), "and the clock has moved on by the ticks slept");
+    }
+
+    @Test void aProgramCanAskToBeRebooted() {
+        Machine m = new Machine(DeviceAndLevelTest.ARCH, DeviceAndLevelTest.ARCH.assemble(PULSE));
+        m.setInstantSleep(true);
+        assertEquals(Machine.Stop.HALTED, m.run(100_000));
+        assertTrue(m.rebootRequested());
+        m.reset();
+        assertTrue(!m.rebootRequested() && m.state() == Machine.State.RUNNING && m.steps() == 0);
+    }
+
+    @Test void aSleepingMachineSurvivesBeingSavedAndLoaded() {
+        Machine m = new Machine(DeviceAndLevelTest.ARCH, DeviceAndLevelTest.ARCH.assemble(PULSE));
+        m.run(100_000);
+        for (int tick = 0; tick < 20; tick++) m.tick();
+        Machine again = new Machine(DeviceAndLevelTest.ARCH, DeviceAndLevelTest.ARCH.assemble(PULSE));
+        again.restore(m.snapshot());
+        assertEquals(15, again.redstone().output(RedstonePort.BACK));
+        for (int tick = 0; tick < 39; tick++) again.tick();
+        assertTrue(again.sleeping(), "40 ticks were left to sleep");
+        again.tick();
+        assertEquals(Machine.Stop.HALTED, again.run(100_000));
+        // and a state saved before there was a timer loads with it idle
+        Machine old = new Machine(DeviceAndLevelTest.ARCH, DeviceAndLevelTest.ARCH.assemble(PULSE));
+        old.restore(m.snapshotAs(4));
+        assertTrue(!old.sleeping() && !old.rebootRequested());
+    }
+
+    @Test void aDebuggerStepsStraightOverASleepAndStopsAtAReboot() {
+        Machine m = new Machine(DeviceAndLevelTest.ARCH, DeviceAndLevelTest.ARCH.assemble(PULSE));
+        Debugger d = new Debugger(m.fresh());
+        String out = d.exec("c");
+        assertTrue(out.contains("[redstone back = 15]") && out.contains("[redstone back = 0]"), out);
+        assertTrue(out.contains("skipped a sleep of 60 ticks"), out);
+        assertTrue(out.contains("asked to reboot"), out);
+        assertEquals("asked to reboot", d.view(4, 1).status());
+        d.exec("reset");
+        assertEquals(Machine.State.RUNNING, d.machine().state());
+    }
 }

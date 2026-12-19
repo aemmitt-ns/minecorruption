@@ -43,6 +43,7 @@ final class ScriptTest {
 
     static boolean run(Architecture arch, Firmware firmware, Path script, PrintStream out) throws IOException {
         Machine m = new Machine(arch, firmware);
+        m.setInstantSleep(true);
         StringBuilder printed = new StringBuilder();
         m.setHost(new Host() {
             @Override public void consoleOutput(int ch) { printed.append((char) ch); }
@@ -60,17 +61,17 @@ final class ScriptTest {
             try {
                 switch (verb) {
                     case "expect" -> {
-                        m.run(SETTLE_STEPS);
+                        settle(m);
                         int at = printed.indexOf(rest, matched);
                         if (at < 0) problem = "expected \"" + rest + "\" but since the last match it printed:\n" + indent(printed.substring(matched));
                         else matched = at + rest.length();
                     }
                     case "absent" -> {
-                        m.run(SETTLE_STEPS);
+                        settle(m);
                         if (printed.indexOf(rest, matched) >= 0) problem = "\"" + rest + "\" was printed, and should not have been";
                     }
                     case "type" -> {
-                        m.run(SETTLE_STEPS);
+                        settle(m);
                         if (m.state() != Machine.State.WAITING_INPUT) problem = "cannot type: the program is " + describe(m) + ", not waiting for input";
                         else m.provideInput(InputText.parse(rest));
                     }
@@ -82,12 +83,12 @@ final class ScriptTest {
                         } else if (verb.equals("input")) {
                             m.redstone().setInput(face, level);
                         } else {
-                            m.run(SETTLE_STEPS);
+                            settle(m);
                             if (m.redstone().output(face) != level) problem = "signal on " + parts[0] + " is " + m.redstone().output(face) + ", expected " + level;
                         }
                     }
                     case "state" -> {
-                        m.run(SETTLE_STEPS);
+                        settle(m);
                         if (!describe(m).startsWith(rest.toLowerCase(Locale.ROOT))) problem = "the program is " + describe(m) + ", expected " + rest;
                     }
                     case "secret" -> m.hsm().setSecret(rest.getBytes(StandardCharsets.ISO_8859_1));
@@ -97,7 +98,7 @@ final class ScriptTest {
                     case "protect" -> m.drive().disk().writeProtected(true);
                     case "eject" -> m.drive().eject();
                     case "ondisk" -> {
-                        m.run(SETTLE_STEPS);
+                        settle(m);
                         Disk disk = m.drive().disk();
                         String all = disk == null ? "" : new String(disk.data(), StandardCharsets.ISO_8859_1);
                         String want = new String(InputText.parse(rest), StandardCharsets.ISO_8859_1);
@@ -122,6 +123,18 @@ final class ScriptTest {
         }
         out.println("pass " + script);
         return true;
+    }
+
+    /**
+     * Runs the program until it stops or has clearly settled. Sleeps take no time here, and a
+     * program that reboots itself is restarted, as the game would do, up to a point.
+     */
+    private static void settle(Machine m) {
+        for (int restarts = 0; ; restarts++) {
+            m.run(SETTLE_STEPS);
+            if (!m.rebootRequested() || restarts >= 8) return;
+            m.reset();
+        }
     }
 
     private static String describe(Machine m) {

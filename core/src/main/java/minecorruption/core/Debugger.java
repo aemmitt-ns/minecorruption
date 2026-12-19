@@ -70,6 +70,7 @@ public final class Debugger {
         addrDigits = (m.architecture().addressBits() + 3) / 4;
         for (Map.Entry<String, Integer> e : m.firmware().symbols().entrySet()) labels.put(e.getValue(), e.getKey());
         m.enableHistory();
+        m.setInstantSleep(true);            // a debugger keeps no time: a sleep is stepped straight over
         m.setHost(new Host() {
             @Override public void consoleOutput(int ch) {
                 out.append(ch == '\n' || (ch >= 0x20 && ch < 0x7F) ? (char) ch : '.');
@@ -240,7 +241,7 @@ public final class Debugger {
         switch (m.state()) {
             case WAITING_INPUT -> line("waiting for input (up to " + Integer.toHexString(m.console().maxLength())
                     + " bytes): in <text> or inhex <bytes>");
-            case HALTED -> line("cpu off: program finished");
+            case HALTED -> line(m.rebootRequested() ? "the program asked to reboot: reset runs it again" : "cpu off: program finished");
             case FAULTED -> line("fault: " + m.faultMessage());
             default -> { if (m.breakpoints().contains(m.cpu().pc())) line("breakpoint"); }
         }
@@ -337,7 +338,17 @@ public final class Debugger {
         status();
     }
 
+    private long sleptSeen;
+
+    /** A copy has nobody keeping time for it, so its sleeps are skipped. Say when that has happened. */
+    private void noteSleep() {
+        long slept = m.sleepSkipped();
+        if (slept != sleptSeen) line("(skipped a sleep of " + (slept - sleptSeen) + " ticks: nothing keeps time here)");
+        sleptSeen = slept;
+    }
+
     private void report(Machine.Stop stop) {
+        noteSleep();
         if (stop == Machine.Stop.BUDGET) line("still running (step limit reached): c to continue");
         else if (stop == Machine.Stop.WATCHPOINT) line(m.watchMessage());
     }
@@ -434,7 +445,7 @@ public final class Debugger {
         }
         String status = switch (m.state()) {
             case WAITING_INPUT -> "waiting for input";
-            case HALTED -> "finished";
+            case HALTED -> m.rebootRequested() ? "asked to reboot" : "finished";
             case FAULTED -> "fault: " + m.faultMessage();
             default -> m.breakpoints().contains(pc) ? "at breakpoint" : "stopped";
         };

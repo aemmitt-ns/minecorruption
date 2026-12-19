@@ -13,6 +13,7 @@ import minecorruption.core.Firmware;
 import minecorruption.core.Hsm;
 import minecorruption.core.Mpu;
 import minecorruption.core.RedstonePort;
+import minecorruption.core.Timer;
 import minecorruption.core.Rng;
 
 /**
@@ -23,7 +24,7 @@ import minecorruption.core.Rng;
  * Expressions are numbers, 'c' characters and symbols joined by + and -.
  * Directives: .org .word .byte .ascii .asciz .space .align .equ
  * <p>
- * The device registers (RS_IN_*, RS_OUT_*, CON_*, RNG, HSM_*, MPU_*, DISK_*) are predefined.
+ * The device registers (RS_IN_*, RS_OUT_*, CON_*, RNG, HSM_*, MPU_*, DISK_*, TIMER_*) are predefined.
  */
 public final class Msp430Assembler {
     public static final class AsmException extends RuntimeException {
@@ -115,6 +116,10 @@ public final class Msp430Assembler {
         predefined.put("DISK_CTL", disk + DiskDrive.CTL);
         predefined.put("DISK_CNT", disk + DiskDrive.CNT);
         predefined.put("DISK_SIZE", disk + DiskDrive.DISK_SIZE);
+        int timer = ioBase + 0x60;
+        predefined.put("TIMER_TICKS", timer + Timer.TICKS);
+        predefined.put("TIMER_CTL", timer + Timer.CTL);
+        predefined.put("TIMER_NOW", timer + Timer.NOW);
     }
 
     public Firmware assemble(String source) {

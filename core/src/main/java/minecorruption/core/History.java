@@ -118,6 +118,7 @@ final class History implements Bus.Journal {
             machine.hsm().save(out);
             machine.mpu().save(out);
             machine.drive().save(out);
+            machine.timer().save(out);
             byte[] now = bytes.toByteArray();
             return deviceState != null && Arrays.equals(now, deviceState) ? deviceState : now;
         } catch (IOException e) {
@@ -133,6 +134,7 @@ final class History implements Bus.Journal {
             machine.hsm().load(in);
             machine.mpu().load(in);
             machine.drive().load(in);
+            machine.timer().load(in);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

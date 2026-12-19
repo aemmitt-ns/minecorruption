@@ -122,7 +122,21 @@ public final class Main {
                     midLine[0] = false;
                     machine.provideInput(InputText.parse(line));
                 }
+                case SLEEPING -> {        // keep time as the game would: twenty ticks a second
+                    try {
+                        Thread.sleep(50);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                    machine.tick();
+                }
                 case HALTED -> {
+                    if (machine.rebootRequested()) {      // the program restarted itself: a clear screen in the game
+                        System.out.println((midLine[0] ? "\n" : "") + "[rebooted]");
+                        midLine[0] = false;
+                        machine.reset();
+                        continue;
+                    }
                     System.out.println((midLine[0] ? "\n" : "") + "[program finished]");
                     return;
                 }
