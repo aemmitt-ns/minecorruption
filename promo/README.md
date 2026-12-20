@@ -14,7 +14,8 @@ The gameplay clips are not in the repository (they are large). They are cut from
 recordings into `public/clips/` as 1800x1076, 30 frames a second, cropped to the game
 picture; `Promo.jsx` names each clip it uses and where in it to start.
 
-There is no sound. Cuts fall on half-second beats, so a track at 120 beats a minute
-lines up; add one in any editor, or with
-
-    ffmpeg -i out/minecorruption-promo.mp4 -i track.mp3 -c:v copy -shortest out/with-music.mp4
+The sound is in the video too: a music track and a few effects, timed in code (`MUSIC` in
+`Promo.jsx`, and `<Sfx>` in the scenes). The files are read from `public/audio/` and, like
+the clips, are not in the repository: `music.ogg` is whatever track you have the right to
+use, and `door.wav` and `click.wav` are short effects. To render without sound, pass
+`--muted`.

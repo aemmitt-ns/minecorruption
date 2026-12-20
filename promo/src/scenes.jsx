@@ -1,7 +1,7 @@
 // The scenes that are drawn rather than filmed.
 import React from 'react';
 import {AbsoluteFill, interpolate, random, spring, useCurrentFrame, useVideoConfig} from 'remotion';
-import {Crt, CYAN, DEEP, DISPLAY, GOLD, HOT, INK, MONO, Slam, Typed, clamp, cut} from './kit';
+import {Crt, CYAN, DEEP, DISPLAY, GOLD, HOT, INK, MONO, Sfx, Slam, Typed, clamp, cut} from './kit';
 
 const GLYPHS = '01#$%&@<>/\\[]{}=+*?';
 
@@ -86,6 +86,8 @@ export const Machine = () => {
       <div style={{position: 'absolute', left: 1540, top: 760, width: 190, height: 290, border: `8px solid ${wire >= 1 ? CYAN : DEEP}`, perspective: 700}}>
         <div style={{width: '100%', height: '100%', backgroundColor: '#9aa3a0', transformOrigin: '0% 50%', transform: `rotateY(${-78 * Math.max(0, door)}deg)`, boxShadow: 'inset 0 0 0 10px #6d7572'}} />
       </div>
+      <Sfx name="click.wav" at={wireStart} />
+      <Sfx name="door.wav" at={wireStart + 20} />
       <Slam at={8} x="50%" y="9%" size={86} color={CYAN} tag="// TRACE">FIND THE FLAW.</Slam>
       <Slam at={wireStart + 18} x="50%" y="52%" size={150} color={GOLD} tilt={-3} tag="// ACCESS GRANTED">OPEN THE DOOR.</Slam>
       <Crt />

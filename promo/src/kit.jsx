@@ -2,7 +2,7 @@
 // text and the screen overlay. The look is a neon terminal: cyan and yellow on near-black,
 // with hot pink for anything that is going wrong.
 import React from 'react';
-import {AbsoluteFill, OffthreadVideo, Easing, interpolate, random, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, Audio, OffthreadVideo, Easing, Sequence, interpolate, random, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {loadFont as loadMono} from '@remotion/google-fonts/ShareTechMono';
 import {loadFont as loadDisplay} from '@remotion/google-fonts/Orbitron';
 
@@ -107,6 +107,13 @@ export const Crt = ({strength = 1}) => {
     </AbsoluteFill>
   );
 };
+
+/** A sound from public/audio, starting at a frame of the scene it is in. */
+export const Sfx = ({name, at = 0, volume = 1}) => (
+  <Sequence from={at} layout="none">
+    <Audio src={staticFile(`audio/${name}`)} volume={volume} />
+  </Sequence>
+);
 
 /** A flash on a cut. */
 export const Flash = ({at = 0, color = '#c8fbff'}) => {
