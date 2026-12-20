@@ -1,0 +1,15 @@
+{
+  "name": "minecorruption-promo",
+  "private": true,
+  "description": "The promo video, as code. See README.md here.",
+  "scripts": {
+    "studio": "remotion studio src/index.jsx",
+    "render": "remotion render src/index.jsx Promo out/minecorruption-promo.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.550",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.550"
+  }
+}
