@@ -72,7 +72,15 @@ public final class ModItem {
             this.name = name;
         }
 
-        @Override public Item getPolymerItem(ItemStack stack, PacketContext context) { return ModClients.hasMod(context) ? this : standIn; }
+        /**
+         * A player with the resource pack is sent something that places nothing. Their game would
+         * otherwise put the stand-in block down itself the moment they click, and show that (a
+         * furnace) until the server's answer arrived; the pack draws the item properly whatever it is.
+         * Without the pack the stand-in block is what they will see placed, so guessing it is right.
+         */
+        @Override public Item getPolymerItem(ItemStack stack, PacketContext context) {
+            return ModClients.hasMod(context) ? this : PackClients.hasPack(context) ? net.minecraft.world.item.Items.PAPER : standIn;
+        }
         @Override public boolean canSyncRawToClient(PacketContext context) { return ModClients.hasMod(context); }
 
         /** Our own picture for a player who took the resource pack; otherwise the stand-in's, since they have no other. */

@@ -75,7 +75,7 @@ public class NoModTest implements FabricClientGameTest {
             if (pack) {
                 check(block.contains("minecraft:note_block") && block.contains("instrument=custom_head") && block.contains("note=8"),
                         "with the pack, a north-facing computer at its prompt should be sent as its note block state: " + block);
-                check(item.equals("minecraft:blast_furnace drawn as minecorruption:computer named Lock Computer"), "with the pack, the item should use the mod's picture: " + item);
+                check(item.equals("minecraft:paper drawn as minecorruption:computer named Lock Computer"), "with the pack, the item should use the mod's picture and place nothing by itself: " + item);
             } else {
                 check(block.contains("minecraft:blast_furnace"), "without the pack, the computer should be sent as a blast furnace: " + block);
                 check(item.equals("minecraft:blast_furnace drawn as minecraft:blast_furnace named Lock Computer"), "without the pack, the item should use a picture the player has: " + item);
@@ -158,6 +158,19 @@ public class NoModTest implements FabricClientGameTest {
             click(ctx, "Close");
             ctx.waitTicks(30);
             check(ctx.computeOnClient(c -> c.gui.screen() == null), "Close should close the debugger dialog");
+
+            // placing by hand still works when the item in hand is not a block to this player's game
+            server.runCommand("item replace entity @p weapon.mainhand with minecorruption:computer");
+            ctx.waitTicks(10);
+            net.minecraft.core.BlockPos floor = new net.minecraft.core.BlockPos(1001, 199, 2);
+            input.lookAt(floor);
+            ctx.waitTicks(2);
+            input.pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+            ctx.waitTicks(20);
+            String placed = server.computeOnServer(s -> s.overworld().getBlockState(floor.above()).toString());
+            check(placed.contains("minecorruption:computer"), "right-clicking the floor with a computer in hand should place it, found " + placed);
+            check(ctx.computeOnClient(c -> c.gui.screen() == null), "placing a computer should open nothing");
+            ctx.takeScreenshot("n6-no-mod-placed");
 
             // the programmer explains itself and opens nothing
             server.runCommand("item replace entity @p weapon.mainhand with minecorruption:programmer");
