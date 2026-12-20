@@ -11,10 +11,10 @@ export const FPS = 30;
 const SCENES = [
   ['intro', 90, <Intro />],
   ['the building', 120, <>
-    <Clip name="fly" from={10.0} rate={0.85} zoom={[1.0, 1.1]} dim={0.18} />
-    <Slam at={8} y="30%" size={110} tag="// TARGET">THIS BUILDING</Slam>
-    <Slam at={38} y="50%" size={110} tag="// SCAN">IS FULL OF</Slam>
-    <Slam at={68} y="72%" size={140} color={GOLD} tilt={-2} tag="// WARNING">LOCKED DOORS</Slam>
+    <Clip name="fly" from={11.6} rate={0.45} zoom={[1.0, 1.12]} origin="60% 40%" dim={0.12} />
+    <Slam at={8} x="5%" align="left" y="28%" size={96} tag="// TARGET">THIS BUILDING</Slam>
+    <Slam at={38} x="5%" align="left" y="48%" size={96} tag="// SCAN">IS FULL OF</Slam>
+    <Slam at={68} x="5%" align="left" y="72%" size={124} color={GOLD} tilt={-2} tag="// WARNING">LOCKED DOORS</Slam>
   </>],
   ['the door', 60, <>
     <Clip name="room" from={2.0} rate={1.2} zoom={[1.02, 1.14]} />
