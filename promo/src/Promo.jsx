@@ -24,9 +24,10 @@ const SCENES = [
     <Clip name="inside" from={6.0} rate={0.5} zoom={[1.0, 1.16]} origin="60% 55%" />
     <Slam at={6} y="76%" size={100} color={GOLD} tag="// MSP430">IS A REAL COMPUTER</Slam>
   </>],
-  ['guessing', 90, <>
-    <Clip name="pin" from={2.2} rate={1.3} zoom={[2.3, 2.6]} origin="0% 0%" />
-    <Slam at={62} y="46%" size={260} color={HOT} tilt={-7} tag="// ACCESS DENIED">WRONG.</Slam>
+  // the blank prompt is on screen for two thirds of a second: the guess and "Wrong." land at frame 20
+  ['guessing', 60, <>
+    <Clip name="pin" from={4.4} rate={0.9} zoom={[2.3, 2.5]} origin="0% 0%" />
+    <Slam at={24} y="46%" size={260} color={HOT} tilt={-7} tag="// ACCESS DENIED">WRONG.</Slam>
   </>],
   ['so do not guess', 30, <>
     <AbsoluteFill style={{backgroundColor: INK}} />
