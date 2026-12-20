@@ -98,12 +98,14 @@ public final class Protection {
         if (plot != null) sp.sendSystemMessage(Component.literal("This is " + plot.ownerName() + "'s plot."), true);
     }
 
-    /** Called for every explosion: blocks inside any plot are taken off its list. */
+    /** Called for every explosion: blocks inside any plot, and supply chests wherever they are, are taken off its list. */
     public static void shield(ServerLevel level, List<BlockPos> blocks) {
         Plots plots = Plots.of(level);
-        if (plots.all().isEmpty()) return;
+        Supplies supplies = Supplies.of(level);
+        if (plots.all().isEmpty() && supplies.all().isEmpty()) return;
         try {
-            blocks.removeIf(pos -> plots.at(pos) != null);
+            // the block under a supply chest too, so that it is not left hanging over a crater
+            blocks.removeIf(pos -> plots.at(pos) != null || supplies.contains(pos) || supplies.contains(pos.above()));
         } catch (UnsupportedOperationException e) {
             Minecorruption.LOG.warn("Could not shield plots from an explosion: its block list cannot be changed");
         }

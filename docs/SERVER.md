@@ -144,7 +144,8 @@ and plain building blocks (smooth stone, stone bricks, planks, glass, torches, l
 signs). To hand out
 something else, sneak while opening it (operators only), which opens the real chest, and
 arrange it as you want. A double chest counts as one. Only operators can break a supply
-chest, and it stays open to everyone even inside a plot.
+chest, explosions leave it (and the block under it) alone wherever it is, and it stays
+open to everyone even inside a plot.
 
     /minecorruption supply remove <pos>    make it an ordinary chest again
     /minecorruption supply list            where they are

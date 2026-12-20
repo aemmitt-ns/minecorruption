@@ -174,6 +174,20 @@ public class ServerRulesTest implements FabricClientGameTest {
             // however many stakes someone takes, they can hold one plot
             String second = server.computeOnServer(s -> Plots.of(s.overworld()).claim(s, s.getPlayerList().getPlayers().get(0).getUUID(), "Tester", new BlockPos(300, 200, 300), false));
             check(second != null && second.contains("already have a plot"), "a second plot should be refused: " + second);
+            // a supply chest outside every plot cannot be blown up, nor the block it stands on
+            server.runCommand("forceload add 392 392 408 408");
+            ctx.waitTicks(20);
+            server.runCommand("fill 398 199 398 402 199 402 minecraft:dirt");
+            server.runCommand("setblock 400 200 400 minecraft:chest");
+            server.runCommand("minecorruption supply add 400 200 400");
+            server.runCommand("summon minecraft:tnt 401.5 200.2 400.5 {fuse:1s}");
+            ctx.waitTicks(40);
+            check(server.computeOnServer(s -> s.overworld().getBlockState(new BlockPos(400, 200, 400)).toString()).contains("chest")
+                    && server.computeOnServer(s -> s.overworld().getBlockState(new BlockPos(400, 199, 400)).toString()).contains("dirt"),
+                    "an explosion must not destroy a supply chest or what it stands on");
+            check(server.computeOnServer(s -> s.overworld().getBlockState(new BlockPos(401, 199, 400)).toString()).contains("air"),
+                    "though it should still damage the ground beside it");
+            server.runCommand("minecorruption supply remove 400 200 400");
             server.runCommand("minecorruption supply remove 110 200 100");
             check(server.computeOnServer(s -> minecorruption.mod.Supplies.of(s.overworld()).all().isEmpty()), "removing it should make it an ordinary chest again");
 
