@@ -1,7 +1,7 @@
 // The scenes that are drawn rather than filmed.
 import React from 'react';
 import {AbsoluteFill, interpolate, random, spring, useCurrentFrame, useVideoConfig} from 'remotion';
-import {Crt, DIM, GREEN, HEAVY, INK, MONO, RED, Slam, Typed, clamp} from './kit';
+import {Crt, CYAN, DEEP, DISPLAY, GOLD, HOT, INK, MONO, Slam, Typed, clamp, cut} from './kit';
 
 const GLYPHS = '01#$%&@<>/\\[]{}=+*?';
 
@@ -17,8 +17,11 @@ export const Title = ({at = 0, size = 190, settle = 26}) => {
   });
   const glow = interpolate(frame, [settle, settle + 12], [60, 22], clamp);
   return (
-    <div style={{fontFamily: HEAVY, fontSize: size, letterSpacing: -4, color: GREEN, textShadow: `0 0 ${glow}px ${GREEN}, 6px 0 0 rgba(255,40,60,0.5), -6px 0 0 rgba(40,220,255,0.5)`, whiteSpace: 'nowrap'}}>
-      {letters.map((ch, i) => <span key={i} style={{color: i >= 4 ? RED : GREEN}}>{ch}</span>)}
+    <div style={{fontFamily: DISPLAY, fontWeight: 900, fontSize: size * 0.78, letterSpacing: 2, whiteSpace: 'nowrap'}}>
+      {letters.map((ch, i) => {
+        const color = i >= 4 ? HOT : CYAN;
+        return <span key={i} style={{color, textShadow: `0 0 ${glow}px ${color}, 5px 0 0 rgba(252,238,10,0.35), -5px 0 0 rgba(25,240,255,0.35)`}}>{ch}</span>;
+      })}
     </div>
   );
 };
@@ -31,7 +34,7 @@ export const Intro = () => {
       <AbsoluteFill style={{alignItems: 'center', justifyContent: 'center'}}>
         <Title at={24} />
       </AbsoluteFill>
-      <Slam at={62} y="72%" size={64} font={MONO} color={GREEN} plate={false}>break in with a debugger</Slam>
+      <Slam at={62} y="72%" size={62} color={GOLD} plate={false}>&gt; break in with a debugger_</Slam>
       <Crt strength={1.3} />
       {frame < 3 && <AbsoluteFill style={{backgroundColor: 'black'}} />}
     </AbsoluteFill>
@@ -62,29 +65,29 @@ export const Machine = () => {
   const door = spring({frame: frame - (wireStart + 20), fps, config: {damping: 12, stiffness: 120}});
   return (
     <AbsoluteFill style={{backgroundColor: INK, fontFamily: MONO}}>
-      <div style={{position: 'absolute', left: 110, top: 210, width: 1000, border: `3px solid ${DIM}`, padding: '26px 30px', backgroundColor: 'rgba(10,26,16,0.7)'}}>
-        <div style={{color: DIM, fontSize: 30, marginBottom: 14}}>check:</div>
+      <div style={{position: 'absolute', left: 110, top: 210, width: 1000, border: `3px solid ${DEEP}`, padding: '26px 30px', backgroundColor: 'rgba(6,22,30,0.78)', boxShadow: `0 0 40px ${CYAN}22`}}>
+        <div style={{color: DEEP, fontSize: 30, marginBottom: 14}}>check:</div>
         {LISTING.map(([addr, text], i) => (
-          <div key={addr} style={{fontSize: 46, lineHeight: '66px', color: i === line ? 'white' : GREEN, backgroundColor: i === line ? '#14401c' : 'transparent', whiteSpace: 'pre', padding: '0 12px'}}>
+          <div key={addr} style={{fontSize: 46, lineHeight: '66px', color: i === line ? INK : CYAN, backgroundColor: i === line ? GOLD : 'transparent', whiteSpace: 'pre', padding: '0 12px'}}>
             {i === line ? '> ' : '  '}{addr}:  {text}
           </div>
         ))}
       </div>
-      <div style={{position: 'absolute', left: 1190, top: 210, width: 520, border: `3px solid ${DIM}`, padding: '26px 30px', backgroundColor: 'rgba(10,26,16,0.7)'}}>
-        <div style={{color: DIM, fontSize: 30, marginBottom: 14}}>registers</div>
+      <div style={{position: 'absolute', left: 1190, top: 210, width: 520, border: `3px solid ${DEEP}`, padding: '26px 30px', backgroundColor: 'rgba(6,22,30,0.78)', boxShadow: `0 0 40px ${CYAN}22`}}>
+        <div style={{color: DEEP, fontSize: 30, marginBottom: 14}}>registers</div>
         {regs.map((r) => (
-          <div key={r.name} style={{fontSize: 54, lineHeight: '74px', whiteSpace: 'pre', color: r.changed ? '#ffe066' : GREEN}}>{r.name.padEnd(4)} {r.value}</div>
+          <div key={r.name} style={{fontSize: 54, lineHeight: '74px', whiteSpace: 'pre', color: r.changed ? GOLD : CYAN}}>{r.name.padEnd(4)} {r.value}</div>
         ))}
       </div>
       {/* the wire out of the back of the computer, and the door at the end of it */}
-      <div style={{position: 'absolute', left: 110, top: 950, width: 1400, height: 26, backgroundColor: '#3a0c0a', boxShadow: '0 0 0 4px #1c0605'}}>
-        <div style={{width: `${wire * 100}%`, height: '100%', backgroundColor: RED, boxShadow: wire > 0 ? `0 0 34px ${RED}` : 'none'}} />
+      <div style={{position: 'absolute', left: 110, top: 950, width: 1400, height: 26, backgroundColor: '#2a0a1c', boxShadow: '0 0 0 4px #150510'}}>
+        <div style={{width: `${wire * 100}%`, height: '100%', backgroundColor: HOT, boxShadow: wire > 0 ? `0 0 34px ${HOT}` : 'none'}} />
       </div>
-      <div style={{position: 'absolute', left: 1540, top: 760, width: 190, height: 290, border: `8px solid ${wire >= 1 ? GREEN : DIM}`, perspective: 700}}>
+      <div style={{position: 'absolute', left: 1540, top: 760, width: 190, height: 290, border: `8px solid ${wire >= 1 ? CYAN : DEEP}`, perspective: 700}}>
         <div style={{width: '100%', height: '100%', backgroundColor: '#9aa3a0', transformOrigin: '0% 50%', transform: `rotateY(${-78 * Math.max(0, door)}deg)`, boxShadow: 'inset 0 0 0 10px #6d7572'}} />
       </div>
-      <Slam at={8} x="50%" y="9%" size={96} color="white">FIND THE FLAW.</Slam>
-      <Slam at={wireStart + 18} x="50%" y="52%" size={170} color={GREEN} tilt={-3}>OPEN THE DOOR.</Slam>
+      <Slam at={8} x="50%" y="9%" size={86} color={CYAN} tag="// TRACE">FIND THE FLAW.</Slam>
+      <Slam at={wireStart + 18} x="50%" y="52%" size={150} color={GOLD} tilt={-3} tag="// ACCESS GRANTED">OPEN THE DOOR.</Slam>
       <Crt />
     </AbsoluteFill>
   );
@@ -101,19 +104,24 @@ export const Features = () => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   return (
-    <AbsoluteFill style={{backgroundColor: INK, backgroundImage: `linear-gradient(${DIM}22 2px, transparent 2px), linear-gradient(90deg, ${DIM}22 2px, transparent 2px)`, backgroundSize: '80px 80px'}}>
+    <AbsoluteFill style={{backgroundColor: INK, backgroundImage: `linear-gradient(${CYAN}14 2px, transparent 2px), linear-gradient(90deg, ${CYAN}14 2px, transparent 2px)`, backgroundSize: '80px 80px'}}>
       {CARDS.map(([head, sub], i) => {
         const inn = spring({frame: frame - 6 - i * 16, fps, config: {damping: 14, stiffness: 170}});
         const left = 110 + (i % 2) * 870, top = 130 + Math.floor(i / 2) * 370;
         return (
           <div key={head} style={{position: 'absolute', left, top, width: 830, height: 320, opacity: inn, transform: `translateY(${interpolate(inn, [0, 1], [90, 0])}px) scale(${interpolate(inn, [0, 1], [0.92, 1])})`,
-            border: `4px solid ${GREEN}`, backgroundColor: 'rgba(8,22,13,0.92)', padding: '44px 46px', boxSizing: 'border-box', boxShadow: `0 0 50px ${GREEN}33`}}>
-            <div style={{fontFamily: HEAVY, fontSize: 62, color: 'white', letterSpacing: -2, lineHeight: 1, whiteSpace: 'nowrap'}}>{head}</div>
-            <div style={{fontFamily: MONO, fontSize: 34, color: GREEN, marginTop: 30, lineHeight: '46px'}}>{sub}</div>
+            filter: `drop-shadow(0 0 22px ${CYAN}66)`}}>
+            <div style={{width: '100%', height: '100%', padding: 4, boxSizing: 'border-box', backgroundColor: CYAN, clipPath: cut(46)}}>
+              <div style={{width: '100%', height: '100%', boxSizing: 'border-box', clipPath: cut(43), backgroundColor: 'rgba(5,8,18,0.95)', padding: '40px 46px'}}>
+                <div style={{fontFamily: MONO, fontSize: 26, color: GOLD, letterSpacing: 4}}>{`0${i + 1} //`}</div>
+                <div style={{fontFamily: MONO, fontSize: 66, color: CYAN, lineHeight: 1.05, whiteSpace: 'nowrap', marginTop: 12, textShadow: `0 0 20px ${CYAN}88`}}>{head}</div>
+                <div style={{fontFamily: MONO, fontSize: 33, color: '#b9f6fb', marginTop: 24, lineHeight: '44px'}}>{sub}</div>
+              </div>
+            </div>
           </div>
         );
       })}
-      <Slam at={92} y="93%" size={50} font={MONO} color="#ffe066" plate={false}>no mod needed to play. bring a friend.</Slam>
+      <Slam at={92} y="93%" size={48} color={GOLD} plate={false}>&gt; no mod needed to play. bring a friend_</Slam>
       <Crt />
     </AbsoluteFill>
   );
@@ -133,7 +141,7 @@ export const End = () => {
       <AbsoluteFill style={{alignItems: 'center', justifyContent: 'center', top: 120}}>
         <Typed text={LINK ?? 'play it. break it. build your own.'} at={34} cps={30} size={58} color="white" />
       </AbsoluteFill>
-      <Slam at={84} y="80%" size={40} font={MONO} color={GREEN} plate={false}>Minecraft 26.4  ·  Fabric  ·  real firmware, real debugger</Slam>
+      <Slam at={84} y="80%" size={38} color={GOLD} plate={false}>Minecraft 26.4  //  Fabric  //  real firmware, real debugger</Slam>
       <Crt strength={1.3} />
     </AbsoluteFill>
   );

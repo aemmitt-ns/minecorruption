@@ -2,7 +2,7 @@
 // on half-second beats (120 beats a minute) so that a track at that tempo lines up.
 import React from 'react';
 import {AbsoluteFill, Sequence} from 'remotion';
-import {Clip, Crt, Flash, GREEN, INK, Lower, MONO, RED, Slam} from './kit';
+import {Clip, CYAN, Crt, Flash, GOLD, HOT, INK, Lower, MONO, Slam} from './kit';
 import {End, Features, Intro, Machine} from './scenes';
 
 export const FPS = 30;
@@ -12,48 +12,61 @@ const SCENES = [
   ['intro', 90, <Intro />],
   ['the building', 120, <>
     <Clip name="fly" from={0} rate={1.7} zoom={[1.0, 1.08]} dim={0.18} />
-    <Slam at={8} y="32%" size={130}>THIS BUILDING</Slam>
-    <Slam at={38} y="50%" size={130}>IS FULL OF</Slam>
-    <Slam at={68} y="69%" size={170} color={RED} tilt={-2}>LOCKED DOORS</Slam>
+    <Slam at={8} y="30%" size={110} tag="// TARGET">THIS BUILDING</Slam>
+    <Slam at={38} y="50%" size={110} tag="// SCAN">IS FULL OF</Slam>
+    <Slam at={68} y="72%" size={140} color={GOLD} tilt={-2} tag="// WARNING">LOCKED DOORS</Slam>
   </>],
   ['the door', 60, <>
     <Clip name="room" from={2.0} rate={1.2} zoom={[1.02, 1.14]} />
-    <Slam at={6} y="78%" size={140}>EVERY LOCK</Slam>
+    <Slam at={6} y="76%" size={120} tag="// LOCK_01">EVERY LOCK</Slam>
   </>],
   ['the computer', 60, <>
     <Clip name="inside" from={6.0} rate={0.5} zoom={[1.0, 1.16]} origin="60% 55%" />
-    <Slam at={6} y="78%" size={118} color={GREEN}>IS A REAL COMPUTER</Slam>
+    <Slam at={6} y="76%" size={100} color={GOLD} tag="// MSP430">IS A REAL COMPUTER</Slam>
   </>],
   ['guessing', 90, <>
     <Clip name="pin" from={2.2} rate={1.3} zoom={[2.3, 2.6]} origin="0% 0%" />
-    <Slam at={62} y="46%" size={300} color={RED} tilt={-7}>WRONG.</Slam>
+    <Slam at={62} y="46%" size={260} color={HOT} tilt={-7} tag="// ACCESS DENIED">WRONG.</Slam>
   </>],
   ['so do not guess', 30, <>
     <AbsoluteFill style={{backgroundColor: INK}} />
-    <Slam at={2} size={150} color={GREEN} plate={false}>SO DON'T GUESS.</Slam>
+    <Slam at={2} size={140} color={GOLD} plate={false}>&gt; SO DON'T GUESS_</Slam>
   </>],
-  ['read the code', 60, <>
+  // the debugger, at some length: this is the game
+  ['read the code', 75, <>
     <Clip name="dbg2" from={1.0} zoom={[1.5, 1.72]} origin="12% 14%" />
-    <Slam at={6} y="80%" size={130}>READ THE CODE</Slam>
+    <Slam at={6} y="78%" size={110} tag="// DISASM">READ THE CODE</Slam>
+  </>],
+  ['set a breakpoint', 90, <>
+    <Clip name="dbg5" from={5.0} rate={2.0} zoom={[1.16, 1.24]} origin="22% 16%" />
+    <Lower at={6}>click a line. set a breakpoint.</Lower>
+  </>],
+  ['run to it', 90, <>
+    <Clip name="dbg4" from={11.0} rate={2.0} zoom={[1.16, 1.24]} origin="22% 16%" />
+    <Lower at={6} color={GOLD}>run. it stops exactly there.</Lower>
   </>],
   ['watch the registers', 60, <>
     <Clip name="dbg1" from={4.6} zoom={[1.55, 1.8]} origin="96% 10%" />
-    <Slam at={6} y="80%" size={110}>WATCH THE REGISTERS</Slam>
+    <Slam at={6} y="78%" size={94} tag="// REGS">WATCH THE REGISTERS</Slam>
+  </>],
+  ['step inside', 120, <>
+    <Clip name="dbg4" from={29.5} rate={1.5} zoom={[1.16, 1.26]} origin="22% 16%" />
+    <Lower at={6}>step inside the check, one instruction at a time</Lower>
   </>],
   ['step break rewind', 60, <>
     <Clip name="dbg3" from={1.0} zoom={[1.04, 1.14]} />
-    <Slam at={4} x="20%" y="78%" size={100}>STEP.</Slam>
-    <Slam at={20} x="47%" y="78%" size={100}>BREAK.</Slam>
-    <Slam at={36} x="78%" y="78%" size={100} color={GREEN}>REWIND.</Slam>
+    <Slam at={4} x="19%" y="78%" size={84} tag="// F7">STEP.</Slam>
+    <Slam at={20} x="48%" y="78%" size={84} tag="// CLICK">BREAK.</Slam>
+    <Slam at={36} x="79%" y="78%" size={84} color={GOLD} tag="// F4">REWIND.</Slam>
   </>],
   ['the machine', 150, <Machine />],
   ['signal on', 45, <>
     <Clip name="corridor" from={5.0} zoom={[1.3, 1.1]} origin="55% 60%" />
-    <Lower at={4} color={RED}>signal out: 15</Lower>
+    <Lower at={4} color={HOT}>signal out: 15</Lower>
   </>],
   ['door open', 45, <>
     <Clip name="stairs" from={2.2} zoom={[1.02, 1.12]} />
-    <Slam at={6} y="76%" size={150} color={GREEN}>YOU'RE IN.</Slam>
+    <Slam at={6} y="76%" size={130} color={GOLD} tag="// ACCESS GRANTED">YOU'RE IN.</Slam>
   </>],
   ['features', 135, <Features />],
   ['the next lock', 45, <>
@@ -62,7 +75,7 @@ const SCENES = [
   </>],
   ['climb', 60, <>
     <Clip name="room2" from={4.4} rate={1.2} zoom={[1.02, 1.12]} />
-    <Slam at={10} y="76%" size={124}>CLIMB TO THE ROOF.</Slam>
+    <Slam at={10} y="76%" size={100} tag="// NEXT">CLIMB TO THE ROOF.</Slam>
   </>],
   ['the roof', 45, <Clip name="fly" from={4.6} rate={1.6} zoom={[1.1, 1.0]} />],
   ['end', 165, <End />],
