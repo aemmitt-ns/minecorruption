@@ -678,4 +678,16 @@ class MachineTest {
         assertTrue(plain.symbols().isEmpty() && plain.hints().isEmpty());
         assertThrows(IllegalArgumentException.class, () -> IntelHex.parse("mov #1, r15\n"));
     }
+
+    @Test void contextShowsCodeRegistersAndStackTogether() {
+        Machine m = DeviceAndLevelTest.level("door");
+        Debugger d = new Debugger(m);
+        d.exec("b check");
+        d.exec("in hello");
+        String out = d.exec("context");
+        assertTrue(out.contains("check:") && out.contains("* " + String.format("%04x", m.cpu().pc())), out);
+        assertTrue(out.contains("pc ") && out.contains("r15") && out.contains("flags"), out);
+        assertTrue(out.lines().anyMatch(l -> l.startsWith("> " + String.format("%04x", m.cpu().register(1)))), "the stack, with sp marked:\n" + out);
+        assertEquals(out, d.exec("ctx"));
+    }
 }

@@ -25,6 +25,7 @@ public final class Debugger {
             bl                   list breakpoints
             watch <addr|reg>     stop when a register or memory word changes
             unwatch [addr|reg]   remove a watch (none: remove them all)
+            context, ctx         code, registers and stack together
             regs                 show registers
             stack [n]            show the top n words of the stack (default 8)
             let <reg> = <value>  set a register
@@ -156,6 +157,7 @@ public final class Debugger {
                     if (m.breakpoints().isEmpty()) line("no breakpoints");
                     for (int b : m.breakpoints()) line(addr(b) + where(b));
                 }
+                case "context", "ctx" -> context();
                 case "regs" -> regs();
                 case "let" -> let(trimmed.substring(3).replace("=", " ").trim().split("\\s+"));
                 case "read" -> dump(value(t[1]), t.length > 2 ? value(t[2]) : 0x40);
@@ -546,6 +548,20 @@ public final class Debugger {
             if (name != null) return text + " <" + name + ">";
         }
         return text;
+    }
+
+    /** Where things stand, in one go: a few instructions either side of the program counter, the registers, and the top of the stack. */
+    private void context() {
+        int a = codeStart(m.cpu().pc(), 3);
+        for (int i = 0; i < 8; i++) a += insn(a);
+        line("");
+        regs();
+        line("flags " + m.cpu().flags());
+        line("");
+        for (DebugView.StackEntry e : stack(5, 0)) {
+            line(String.format("%s%s  %04x  %s", e.address() == m.cpu().register(1) ? "> " : "  ", addr(e.address()), e.value(), e.name()));
+        }
+        status();
     }
 
     private void regs() {

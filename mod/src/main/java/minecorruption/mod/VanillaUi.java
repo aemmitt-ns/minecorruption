@@ -34,22 +34,33 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * The terminal and debugger for players who do not have the mod, built from the dialog
- * windows every client has. Each press of a button runs a small command on the server,
+ * windows every client has. Both are prompts: a log of what has been said, a box to type
+ * in, and a few buttons for the commonest commands. The debugger's "context" command lays
+ * the code, registers and stack out together, in place of the panes the mod's screen has. Each press of a button runs a small command on the server,
  * which answers by showing the dialog again with new contents. It is slower and plainer
  * than the mod's own screens, and there is no program editor, but it is enough to try
  * a lock and take it apart.
  */
 public final class VanillaUi {
-    private static final int LINE_PX = 330, BODY_WIDTH = 350, TERMINAL_LINES = 12, OUTPUT_LINES = 3, CODE_LINES = 5, STACK_WORDS = 3;
+    private static final int LINE_PX = 330, BODY_WIDTH = 350, TERMINAL_LINES = 12, CODE_LINES = 5, STACK_WORDS = 3;
+    /** Lines of the debugger's log shown at once. */
+    private static final int WINDOW = 14;
+    /** What the scroll buttons send in place of a debugger command. */
+    static final String UP = "@up", DOWN = "@down";
     private static final int TEXT = 0xD6FFD9, DIM = 0xA6CFAA, BRIGHT = 0xFFFFFF, CHANGED = 0xFFE066, NAME = 0x8FE3FF, EDGE = 0x3A4A3C;
 
     private static final class Session {
         final boolean debugger;
         final BlockPos pos;
         final String title;
-        final StringBuilder text = new StringBuilder();     // terminal: everything printed; debugger: the last command's output
+        final StringBuilder text = new StringBuilder();     // the terminal: everything printed
         Debugger target;
         DebugView previous;
+        // The debugger is a prompt: everything it has said, of which a window is shown. After a
+        // command the window starts where that command's output does, so nothing long is cut short.
+        final List<String> log = new ArrayList<>();
+        int top;
+        boolean context;        // the last command was "context": show the laid-out view instead
 
         Session(boolean debugger, BlockPos pos, String title) {
             this.debugger = debugger;
@@ -81,16 +92,44 @@ public final class VanillaUi {
     static void openDebugger(ServerPlayer player, BlockPos pos, String title, String text, Debugger debugger) {
         Session s = new Session(true, pos, title);
         s.target = debugger;
-        s.text.append(text);
+        say(s, text);
         SESSIONS.put(player.getUUID(), s);
         show(player, s);
     }
 
-    static void debuggerOutput(ServerPlayer player, BlockPos pos, String text) {
+    /** A command and what the debugger said to it. */
+    static void debuggerOutput(ServerPlayer player, BlockPos pos, String command, String output) {
         Session s = SESSIONS.get(player.getUUID());
         if (s == null || !s.debugger || !s.pos.equals(pos)) return;
-        s.text.setLength(0);
-        s.text.append(text);
+        String word = command.strip().toLowerCase(java.util.Locale.ROOT);
+        s.context = word.equals("context") || word.equals("ctx");
+        say(s, "> " + command + "\n" + output);
+        show(player, s);
+    }
+
+    /** Adds to the log, and puts the window where the new text starts (or at the end, if all of it fits). */
+    private static void say(Session s, String text) {
+        int start = s.log.size();
+        s.log.addAll(tail(text, Integer.MAX_VALUE));
+        if (s.log.size() > 600) {
+            int drop = s.log.size() - 600;
+            s.log.subList(0, drop).clear();
+            start = Math.max(0, start - drop);
+        }
+        s.top = s.log.size() - start > WINDOW ? start : Math.max(0, s.log.size() - WINDOW);
+    }
+
+    /** True for what the Up and Down buttons send: those scroll the log, and are not for the debugger. */
+    static boolean isPaging(String line) {
+        return line.equals(UP) || line.equals(DOWN);
+    }
+
+    static void page(ServerPlayer player, BlockPos pos, String line) {
+        Session s = SESSIONS.get(player.getUUID());
+        if (s == null || !s.debugger || !s.pos.equals(pos)) return;
+        s.context = false;
+        int last = Math.max(0, s.log.size() - WINDOW);
+        s.top = Math.max(0, Math.min(last, s.top + (line.equals(UP) ? -(WINDOW - 2) : WINDOW - 2)));
         show(player, s);
     }
 
@@ -136,23 +175,35 @@ public final class VanillaUi {
         List<ActionButton> buttons = new ArrayList<>();
         String inputLabel;
         if (s.debugger) {
-            DebugView view = s.target.view(CODE_LINES, 1);
-            debuggerBody(body, view, s.previous);
+            DebugView view = s.target.view(CODE_LINES + 3, 1);
+            // "Do it" comes first so that the keyboard can reach it: type, Tab, Enter.
+            // (Enter on its own does nothing in these windows; that is the game's doing.)
+            buttons.add(button("Do it", "mcdbg $(line)"));
+            if (s.context) {
+                debuggerBody(body, view, s.previous);
+                line(body, "-".repeat(LINE_PX / 6), DIM);
+                line(body, "Any command goes back to the prompt.", DIM);
+            } else {
+                int end = Math.min(s.log.size(), s.top + WINDOW);
+                for (String l : s.log.subList(s.top, end)) line(body, l, TEXT);
+                for (int blank = end - s.top; blank < WINDOW; blank++) line(body, "", TEXT);
+                String where = end < s.log.size() ? "more below: Down" : s.top > 0 ? "earlier lines above: Up" : "";
+                line(body, where.isEmpty() ? "" : "-- " + where + " --", DIM);
+            }
             s.previous = view;
-            line(body, "-".repeat(LINE_PX / 6), DIM);
-            for (String l : tail(s.text.toString(), OUTPUT_LINES)) line(body, l, TEXT);
+            buttons.add(button("Up", "mcdbg " + UP));
+            buttons.add(button("Down", "mcdbg " + DOWN));
             buttons.add(button("Step", "mcdbg s"));
             buttons.add(button("Over", "mcdbg n"));
             buttons.add(button("Out", "mcdbg f"));
             buttons.add(button("Back", "mcdbg back"));
             buttons.add(button("Run", "mcdbg c"));
-            buttons.add(button("Do command", "mcdbg $(line)"));
-            inputLabel = "Command (try: help, hint)";
+            inputLabel = "Command (help, hint, context). Then: Do it, or Tab and Enter";
         } else {
             for (String l : tail(s.text.toString(), TERMINAL_LINES)) line(body, l, TEXT);
             buttons.add(button("Send", "mcterm $(line)"));
             buttons.add(button("Reboot", "mcreboot"));
-            inputLabel = "Type here";
+            inputLabel = "Type here. Then: Send, or Tab and Enter";
         }
         String title = s.debugger ? s.title + "  (" + s.previous.status() + ")" : s.title;
         CommonDialogData common = new CommonDialogData(Component.literal(title), Optional.empty(),
@@ -160,7 +211,8 @@ public final class VanillaUi {
                 false, DialogAction.WAIT_FOR_RESPONSE,
                 List.of(new PlainMessage(body, BODY_WIDTH)),
                 List.of(new Input("line", new TextInput(300, Component.literal(inputLabel), true, "", 256, Optional.empty()))));
-        Dialog dialog = new MultiActionDialog(common, buttons, Optional.of(button("Close", "mcclose")), s.debugger ? 6 : 2);
+        // one row, however many buttons: a second row falls off the bottom of a small window
+        Dialog dialog = new MultiActionDialog(common, buttons, Optional.of(button("Close", "mcclose")), s.debugger ? buttons.size() : 2);
         player.openDialog(Holder.direct(dialog));
     }
 
@@ -169,7 +221,7 @@ public final class VanillaUi {
         Action action = command.contains("$(")
                 ? new CommandTemplate(ParsedTemplate.CODEC.parse(JavaOps.INSTANCE, command).getOrThrow())
                 : new StaticAction(new ClickEvent.RunCommand(command));
-        return new ActionButton(new CommonButtonData(Component.literal(label), label.length() > 6 ? 110 : 60), Optional.of(action));
+        return new ActionButton(new CommonButtonData(Component.literal(label), 44), Optional.of(action));
     }
 
     // ---- text layout ------------------------------------------------------------------
@@ -236,23 +288,60 @@ public final class VanillaUi {
         }
     }
 
+    private static final java.util.regex.Pattern LISTING = java.util.regex.Pattern.compile("^[*>o ]*[0-9a-f]{4}(:| ).*");
+    private static final int SECOND_COLUMN = 104;
+
+    /**
+     * One line of ordinary output. The debugger lines its output up with runs of spaces, which
+     * means nothing in a font whose characters differ in width, so a run of two or more spaces
+     * is read as "next column": the help's command and its meaning, an address and its bytes.
+     */
     private static void line(MutableComponent body, String text, int color) {
-        new Row().text(text, color).end(body);
+        Row row = new Row();
+        int gap = firstGap(text);
+        if (gap < 0) {
+            row.text(text, color).end(body);
+            return;
+        }
+        String left = text.substring(0, gap), right = text.substring(gap).strip().replaceAll(" {2,}", "  ");
+        row.text(left, color);
+        // a listing or a dump keeps its columns close; anything else gets a fixed second column
+        row.to(LISTING.matcher(text).matches() || width(left) + 8 > SECOND_COLUMN ? width(left) + 8 : SECOND_COLUMN).text(right, color).end(body);
     }
 
-    /** The last {@code count} lines of some text, long lines wrapped to the line width. */
+    /** Where the first run of two or more spaces after some text begins, or -1. */
+    private static int firstGap(String text) {
+        int start = 0;
+        while (start < text.length() && text.charAt(start) == ' ') start++;
+        int gap = text.indexOf("  ", start);
+        return gap > start ? gap : -1;
+    }
+
+    /** The last {@code count} lines of some text, long lines wrapped at a space to the line width. */
     private static List<String> tail(String text, int count) {
         List<String> lines = new ArrayList<>();
         for (String line : text.split("\n", -1)) {
+            // what a line will take once its second column has been moved out (see line())
+            int gap = firstGap(line), extra = 0;
+            if (gap >= 0 && !LISTING.matcher(line).matches()) {
+                int after = gap;
+                while (after < line.length() && line.charAt(after) == ' ') after++;
+                extra = Math.max(SECOND_COLUMN, width(line.substring(0, gap)) + 8) - width(line.substring(0, after));
+            }
             StringBuilder current = new StringBuilder();
-            int px = 0;
+            int px = extra, lastSpace = -1;
             for (int i = 0; i < line.length(); i++) {
                 char c = line.charAt(i);
-                if (px + width(c) > LINE_PX - 12) {
-                    lines.add(current.toString());
+                if (px + width(c) > LINE_PX - 16) {
+                    int cut = lastSpace > 0 ? lastSpace : current.length();     // at a space if there was one
+                    lines.add(current.substring(0, cut));
+                    String carried = current.substring(cut).stripLeading();
                     current.setLength(0);
-                    px = 0;
+                    current.append("      ").append(carried);                     // continuation lines are set in a little
+                    px = width(current.toString());
+                    lastSpace = -1;
                 }
+                if (c == ' ' && !current.toString().isBlank()) lastSpace = current.length();
                 current.append(c);
                 px += width(c);
             }

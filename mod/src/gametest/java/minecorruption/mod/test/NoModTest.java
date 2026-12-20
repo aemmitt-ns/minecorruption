@@ -119,8 +119,37 @@ public class NoModTest implements FabricClientGameTest {
             ctx.waitFor(c -> c.gui.screen() != null);
             ctx.waitTicks(10);
             ctx.takeScreenshot("n4-no-mod-debugger");
-            submit(ctx, "b check", "Do command");
-            submit(ctx, "in hello", "Do command");
+            // the debugger is a prompt with a log. Something long starts at its top, and scrolls.
+            check(ctx.computeOnClient(c -> allText(c.gui.screen())).contains("context to see the code"), "the opening text should mention context");
+            submit(ctx, "help", "Do it");
+            ctx.takeScreenshot("n4b-no-mod-debugger-help");
+            String first = ctx.computeOnClient(c -> allText(c.gui.screen()));
+            check(first.contains("> help") && first.contains("continue") && first.contains("more below"), "help should start at its first line: " + first);
+            click(ctx, "Down");
+            ctx.waitTicks(20);
+            String second = ctx.computeOnClient(c -> allText(c.gui.screen()));
+            check(!second.equals(first) && !second.contains("> help"), "Down should scroll the log: " + second);
+            click(ctx, "Up");
+            ctx.waitTicks(20);
+            check(ctx.computeOnClient(c -> allText(c.gui.screen())).contains("> help"), "and Up scroll it back");
+            // "context" is the laid-out view: code, registers, signals, stack
+            submit(ctx, "context", "Do it");
+            ctx.takeScreenshot("n4c-no-mod-debugger-context");
+            String laidOut = ctx.computeOnClient(c -> allText(c.gui.screen()));
+            check(laidOut.contains("flags") && laidOut.contains("redstone out") && laidOut.contains("stack"), "context should lay the machine out: " + laidOut);
+
+            // the keyboard alone: type, Tab to the first button, Enter
+            int[] box = ctx.computeOnClient(c -> find(c.gui.screen(), w -> w instanceof EditBox));
+            clickAt(ctx, box);
+            ctx.waitTicks(2);
+            input.typeChars("b check");
+            input.pressKey(InputConstants.KEY_TAB);
+            ctx.waitTicks(2);
+            input.pressKey(InputConstants.KEY_RETURN);
+            ctx.waitTicks(20);
+            check(ctx.computeOnClient(c -> allText(c.gui.screen())).contains("breakpoint at"), "type, Tab, Enter should run the command: "
+                    + ctx.computeOnClient(c -> allText(c.gui.screen())));
+            submit(ctx, "in hello", "Do it");
             click(ctx, "Step");
             ctx.waitTicks(20);
             ctx.takeScreenshot("n5-no-mod-debugger-stepped");
@@ -152,6 +181,18 @@ public class NoModTest implements FabricClientGameTest {
         ctx.waitTicks(2);
         click(ctx, button);
         ctx.waitTicks(20);
+    }
+
+    private static boolean find(ClientGameTestContext ctx, String label) {
+        return ctx.computeOnClient(c -> find(c.gui.screen(), w -> w.getMessage().getString().equals(label))) != null;
+    }
+
+    /** Everything the widgets of a screen say, for looking through. */
+    private static String allText(GuiEventListener root) {
+        StringBuilder all = new StringBuilder();
+        if (root instanceof AbstractWidget w) all.append(w.getMessage().getString()).append('\n');
+        if (root instanceof ContainerEventHandler container) for (GuiEventListener child : container.children()) all.append(allText(child));
+        return all.toString();
     }
 
     private static void click(ClientGameTestContext ctx, String label) {

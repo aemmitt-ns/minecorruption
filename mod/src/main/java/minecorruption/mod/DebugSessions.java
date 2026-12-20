@@ -45,6 +45,8 @@ public final class DebugSessions {
                         + "c runs it; s steps through it.\n")
                 + "type help for commands.\n\n" + debugger.describe();
         if (!ModClients.hasMod(player)) {
+            // no panes without the mod: say how to get the same picture as text
+            banner = banner.replace("type help for commands.", "type help for commands, and context to see the code, registers and stack.");
             VanillaUi.openDebugger(player, pos, "debugger: " + computer.title(), banner, debugger);
             return;
         }
@@ -61,7 +63,8 @@ public final class DebugSessions {
         Session session = SESSIONS.get(player.getUUID());
         if (session == null || !session.pos.equals(pos)) return;
         if (!ModClients.hasMod(player)) {
-            VanillaUi.debuggerOutput(player, pos, "> " + line + "\n" + session.debugger.exec(line));
+            if (VanillaUi.isPaging(line)) VanillaUi.page(player, pos, line);
+            else VanillaUi.debuggerOutput(player, pos, line, session.debugger.exec(line));
             return;
         }
         if (line.startsWith("@")) {
