@@ -124,3 +124,6 @@ java {
     sourceCompatibility = JavaVersion.VERSION_25
     targetCompatibility = JavaVersion.VERSION_25
 }
+
+// the licence travels with the jar
+tasks.named("jar") { from(rootProject.file("LICENSE")) { rename { "LICENSE_minecorruption" } } }
