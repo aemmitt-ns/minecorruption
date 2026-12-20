@@ -5,6 +5,7 @@
   "name": "Minecorruption",
   "description": "Computer blocks running real firmware on an emulated CPU, wired to redstone. Break in with a debugger.",
   "license": "MIT",
+  "icon": "minecorruption-icon.png",
   "environment": "*",
   "entrypoints": {
     "main": ["minecorruption.mod.Minecorruption"],
